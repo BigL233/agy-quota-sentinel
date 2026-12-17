@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🛡️ AGY Quota Sentinel v2 · 双机额度哨兵</title>
+  <style>
+    :root {
+      --bg: #090d16;
+      --card: rgba(17, 24, 39, 0.82);
+      --border: rgba(148, 163, 184, 0.16);
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --blue: #38bdf8;
+      --green: #34d399;
+      --amber: #fbbf24;
+      --red: #fb7185;
+      --purple: #a78bfa;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+      background: radial-gradient(circle at 15% 10%, #172554 0%, #090d16 48%, #050811 100%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+    header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 18px 22px; background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; backdrop-filter: blur(12px);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand h1 { font-size: 20px; font-weight: 700; letter-spacing: 0.2px; }
+    .badge {
+      font-size: 12px; padding: 3px 9px; border-radius: 999px; font-weight: 600;
+      background: rgba(56, 189, 248, 0.15); color: var(--blue); border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+    .badge.demo { background: rgba(167, 139, 250, 0.16); color: var(--purple); border-color: rgba(167, 139, 250, 0.35); }
+    .badge.armed { background: rgba(251, 113, 133, 0.18); color: var(--red); border-color: rgba(251, 113, 133, 0.4); }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    button {
+      cursor: pointer; border: 1px solid var(--border); background: rgba(30, 41, 59, 0.9);
+      color: var(--text); padding: 8px 14px; border-radius: 10px; font-size: 13px; font-weight: 600;
+      transition: all 0.16s ease;
+    }
+    button:hover { background: rgba(51, 65, 85, 0.95); transform: translateY(-1px); }
+    button.primary { background: #0284c7; border-color: #38bdf8; color: #fff; }
+    button.danger { background: rgba(225, 29, 72, 0.85); border-color: #fb7185; color: #fff; }
+    button.arm-on { background: linear-gradient(135deg, #be123c, #e11d48); border-color: #fda4af; color: #fff; }
+    button.warn { background: rgba(217, 119, 6, 0.22); border-color: rgba(251, 191, 36, 0.45); color: var(--amber); }
+
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      padding: 18px; backdrop-filter: blur(10px);
+    }
+    .card h2 { font-size: 14px; color: var(--muted); font-weight: 600; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+
+    .quota-val { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; margin-bottom: 8px; }
+    .bar-bg { width: 100%; height: 9px; background: rgba(148, 163, 184, 0.15); border-radius: 999px; overflow: hidden; margin-bottom: 8px; }
+    .bar-fill { height: 100%; border-radius: 999px; transition: width 0.4s ease; background: linear-gradient(90deg, #38bdf8, #34d399); }
+    .bar-fill.low { background: linear-gradient(90deg, #f97316, #fb7185); }
+    .meta { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; }
+
+    .two-col { display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; }
+    @media (max-width: 820px) { .two-col { grid-template-columns: 1fr; } }
+
+    .ledger-row { margin-bottom: 12px; }
+    .ledger-head { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 5px; }
+    .stack-bar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: rgba(148, 163, 184, 0.14); }
+    .seg-self { background: var(--green); }
+    .seg-ext { background: var(--red); }
+    .seg-pend { background: var(--amber); }
+
+    .device-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 12px; border-radius: 10px; background: rgba(15, 23, 42, 0.7);
+      border: 1px solid var(--border); margin-bottom: 8px; font-size: 13px;
+    }
+    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 8px; }
+    .dot.busy { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .dot.settling { background: var(--amber); }
+    .dot.idle { background: #64748b; }
+
+    .event-list { display: flex; flex-direction: column; gap: 8px; max-height: 380px; overflow-y: auto; }
+    .event-item {
+      padding: 11px 14px; border-radius: 12px; background: rgba(15, 23, 42, 0.75);
+      border-left: 4px solid var(--blue); font-size: 13px;
+    }
+    .event-item.self_use, .event-item.self_use_delayed { border-left-color: var(--green); }
+    .event-item.pending_verify { border-left-color: var(--amber); }
+    .event-item.external_confirmed, .event-item.armed_drop { border-left-color: var(--red); background: rgba(136, 19, 55, 0.22); }
+    .event-top { display: flex; justify-content: space-between; margin-bottom: 4px; font-weight: 600; }
+
+    .token-box {
+      display: flex; gap: 8px; align-items: center; margin-top: 8px;
+      background: rgba(15, 23, 42, 0.85); padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border);
+      font-family: ui-monospace, Consolas, monospace; font-size: 12px; word-break: break-all;
+    }
+    .err-banner {
+      padding: 10px 14px; border-radius: 12px; background: rgba(225, 29, 72, 0.2);
+      border: 1px solid rgba(251, 113, 133, 0.45); color: #fecdd3; font-size: 13px; display: none;
+    }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(2, 6, 23, 0.78); display: none;
+      align-items: center; justify-content: center; padding: 16px; z-index: 50;
+    }
+    .modal {
+      width: 100%; max-width: 560px; max-height: 88vh; overflow-y: auto;
+      background: #0f172a; border: 1px solid var(--border); border-radius: 16px; padding: 20px;
+    }
+    .form-row { margin-bottom: 12px; }
+    .form-row label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .form-row input[type="text"], .form-row input[type="number"], .form-row input[type="password"] {
+      width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border);
+      background: #1e293b; color: var(--text); font-size: 13px;
+    }
+    .check-row { display: flex; gap: 16px; flex-wrap: wrap; margin: 10px 0 14px; font-size: 13px; }
+    .toast-msg {
+      position: fixed; bottom: 20px; right: 20px; background: #1e293b; border: 1px solid var(--blue);
+      color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 13px; display: none; z-index: 60;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <h1>🛡️ AGY Quota Sentinel v2</h1>
+        <span id="modeBadge" class="badge">实时监控</span>
+        <span id="armBadge" class="badge" style="display:none;">🛡️ 离机锁定中</span>
+      </div>
+      <div class="actions">
+        <button id="armBtn" onclick="toggleArm()">🛡️ 开启离机锁定</button>
+        <button class="primary" onclick="checkNow()">🔄 立即巡检</button>
+        <button class="warn" onclick="testAlert()">🔔 测试全局警报</button>
+        <button id="demoDropBtn" style="display:none;" class="danger" onclick="simulateDemoDrop()">⚡ 模拟掉额 -0.85%</button>
+        <button onclick="openSettings()">⚙️ 设置</button>
+      </div>
+    </header>
+
+    <div id="errBanner" class="err-banner"></div>
+
+    <section class="grid" id="quotaGrid"></section>
+
+    <section class="two-col">
+      <div class="card">
+        <h2>
+          <span>📊 近 24 小时分账（自用 vs 家庭组他人）</span>
+          <span id="precisionTag" style="font-size:12px;color:var(--blue);">浮点精度 0.01%</span>
+        </h2>
+        <div id="ledgerBox"><span style="color:var(--muted);font-size:13px;">暂无掉额记录</span></div>
+      </div>
+
+      <div class="card">
+        <h2>
+          <span>💻 随身工作机探针状态</span>
+          <span id="pollInfo" style="font-size:12px;color:var(--muted);">--</span>
+        </h2>
+        <div id="devicesBox"><span style="color:var(--muted);font-size:13px;">等待笔记本 Hook / VS Code 扩展上报心跳...</span></div>
+        <div style="margin-top:12px;font-size:12px;color:var(--muted);">
+          笔记本探针鉴权 Token（用于跨网心跳与 VS Code 扩展）：
+          <div class="token-box">
+            <span id="apiTokenText" style="flex:1;">--</span>
+            <button style="padding:4px 8px;font-size:11px;" onclick="copyToken()">复制</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>
+        <span>📜 掉额与告警时间线</span>
+        <button style="padding:4px 10px;font-size:12px;" onclick="clearEvents()">清空记录</button>
+      </h2>
+      <div class="event-list" id="eventList">
+        <span style="color:var(--muted);font-size:13px;">风平浪静，暂无异常掉额事件。</span>
+      </div>
+    </section>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="modal-backdrop">
+    <div class="modal">
+      <h2 style="margin-bottom:14px;font-size:16px;">⚙️ 哨兵策略与告警通道设置</h2>
+      <div class="form-row"><label>巡检间隔（秒，建议 60）</label><input id="cfgPoll" type="number" min="15" max="3600" /></div>
+      <div class="form-row"><label>掉额告警阈值（%，默认 0.05）</label><input id="cfgThreshold" type="number" step="0.01" min="0.01" max="100" /></div>
+      <div class="form-row"><label>弱网二阶段确认窗（秒，默认 45，设为 0 则立刻报警）</label><input id="cfgPending" type="number" min="0" max="300" /></div>
+      <div class="form-row"><label>笔记本结算缓冲期（秒，默认 15）</label><input id="cfgGrace" type="number" min="0" max="120" /></div>
+      <div class="check-row">
+        <label><input id="cfgModal" type="checkbox" /> 全局置顶弹窗 (无黑框)</label>
+        <label><input id="cfgToast" type="checkbox" /> 系统 Toast 通知</label>
+        <label><input id="cfgSound" type="checkbox" /> 提示音</label>
+      </div>
+      <div class="form-row"><label>Discord Webhook URL</label><input id="cfgDiscord" type="text" placeholder="https://discord.com/api/webhooks/..." /></div>
+      <div class="form-row"><label>Bark URL (iOS)</label><input id="cfgBark" type="text" placeholder="https://api.day.app/你的Key" /></div>
+      <div class="form-row"><label>Telegram Bot Token</label><input id="cfgTgToken" type="text" /></div>
+      <div class="form-row"><label>Telegram Chat ID</label><input id="cfgTgChat" type="text" /></div>
+      <div class="form-row"><label>飞书 Webhook</label><input id="cfgFeishu" type="text" /></div>
+      <div class="form-row"><label>钉钉 Webhook</label><input id="cfgDingtalk" type="text" /></div>
+      <div class="form-row"><label>微信 Server酱 Key</label><input id="cfgServerChan" type="text" /></div>
+      <div class="form-row"><label>自定义 Webhook</label><input id="cfgCustom" type="text" /></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+        <button onclick="closeSettings()">取消</button>
+        <button class="primary" onclick="saveSettings()">保存配置</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Remote Auth Modal -->
+  <div id="authModal" class="modal-backdrop">
+    <div class="modal" style="max-width:420px;">
+      <h2 style="margin-bottom:10px;font-size:16px;">🔐 远程访问鉴权</h2>
+      <p style="font-size:13px;color:var(--muted);margin-bottom:12px;">当前为非本机访问，请输入常开主机启动时生成的 API Token：</p>
+      <div class="form-row"><input id="remoteTokenInput" type="password" placeholder="ags_..." /></div>
+      <div style="display:flex;justify-content:flex-end;">
+        <button class="primary" onclick="saveRemoteToken()">解锁控制台</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast-msg"></div>
+
+  <script>
+    let currentStatus = null;
+
+    function getHeaders(isPost = false) {
+      const h = { 'X-AGY-Sentinel': '1' };
+      if (isPost) h['Content-Type'] = 'application/json';
+      const tok = localStorage.getItem('agy_sentinel_token');
+      if (tok) h['Authorization'] = `Bearer ${tok}`;
+      return h;
+    }
+
+    async function api(path, method = 'GET', body = null) {
+      const res = await fetch(path, {
+        method,
+        headers: getHeaders(method === 'POST'),
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      if (res.status === 401) {
+        document.getElementById('authModal').style.display = 'flex';
+        throw new Error('需要鉴权 Token');
+      }
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      return data;
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => { el.style.display = 'none'; }, 3200);
+    }
+
+    function fmtPct(v) {
+      const n = Number(v);
+      return Number.isInteger(n) ? `${n}%` : `${n.toFixed(2)}%`;
+    }
+
+    function fmtTime(iso) {
+      if (!iso) return '未开始计时';
+      return new Date(iso).toLocaleString('zh-CN', { hour12: false });
+    }
+
+    function kindLabel(ev) {
+      if (ev.kind === 'self_use') return `💻 本机/笔记本自用 (${ev.matchedDevice || '已认领'})`;
+      if (ev.kind === 'self_use_delayed') return `💻 笔记本自用 · 弱网补发核销 (${ev.matchedDevice || '已认领'})`;
+      if (ev.kind === 'pending_verify') return '⏳ 待确认（等待笔记本弱网补发心跳...）';
+      if (ev.kind === 'armed_drop') return '🛡️ 离机锁定告警（已触发全局警报）';
+      return '🚨 确认家庭组他人消耗（已触发全局警报）';
+    }
+
+    function render(status, history) {
+      currentStatus = status;
+
+      const modeBadge = document.getElementById('modeBadge');
+      modeBadge.textContent = status.demo ? 'DEMO 模拟模式' : '实时监控';
+      modeBadge.className = status.demo ? 'badge demo' : 'badge';
+      document.getElementById('demoDropBtn').style.display = status.demo ? 'inline-block' : 'none';
+
+      const armBadge = document.getElementById('armBadge');
+      const armBtn = document.getElementById('armBtn');
+      armBadge.style.display = status.armed ? 'inline-block' : 'none';
+      armBadge.className = 'badge armed';
+      armBtn.textContent = status.armed ? '🔓 解除离机锁定' : '🛡️ 开启离机锁定';
+      armBtn.className = status.armed ? 'arm-on' : '';
+
+      const errEl = document.getElementById('errBanner');
+      if (status.lastError) {
+        errEl.style.display = 'block';
+        errEl.textContent = `⚠️ 最近一次拉取额度失败：${status.lastError}`;
+      } else {
+        errEl.style.display = 'none';
+      }
+
+      document.getElementById('apiTokenText').textContent = status.config?.apiToken || '--';
+      document.getElementById('pollInfo').textContent = status.lastCheckedAt
+        ? `上次巡检 ${new Date(status.lastCheckedAt).toLocaleTimeString('zh-CN', { hour12: false })}`
+        : '等待首次巡检';
+
+      const snap = status.latestSnapshot;
+      document.getElementById('precisionTag').textContent =
+        snap?.precision === 'float' ? '浮点精度 0.01%' : '整数精度 1% (建议升级 agy CLI)';
+
+      const grid = document.getElementById('quotaGrid');
+      if (!snap?.items?.length) {
+        grid.innerHTML = '<div class="card">正在采集首次额度快照...</div>';
+      } else {
+        grid.innerHTML = snap.items.map((it) => `
+          <div class="card">
+            <h2><span>${it.label}</span><span>${it.shortPool}</span></h2>
+            <div class="quota-val">${fmtPct(it.remaining)}</div>
+            <div class="bar-bg"><div class="bar-fill ${it.remaining < 25 ? 'low' : ''}" style="width:${Math.min(100, Math.max(0, it.remaining))}%"></div></div>
+            <div class="meta"><span>重置时间</span><span>${fmtTime(it.resetAt)}</span></div>
+          </div>
+        `).join('');
+      }
+
+      // Render 24h ledger
+      const pools = Object.values(status.ledger24h?.pools || {});
+      const ledgerBox = document.getElementById('ledgerBox');
+      if (!pools.length) {
+        ledgerBox.innerHTML = '<span style="color:var(--muted);font-size:13px;">近 24 小时暂无掉额记录</span>';
+      } else {
+        ledgerBox.innerHTML = pools.map((p) => {
+          const ext = p.externalPct + p.armedPct;
+          const tot = Math.max(0.01, p.totalPct);
+          return `
+            <div class="ledger-row">
+              <div class="ledger-head">
+                <strong>${p.label}</strong>
+                <span>
+                  <span style="color:var(--green)">我 ${fmtPct(p.selfPct)}</span> ·
+                  <span style="color:var(--red)">他人 ${fmtPct(ext)}</span>
+                  ${p.pendingPct > 0 ? `· <span style="color:var(--amber)">待核 ${fmtPct(p.pendingPct)}</span>` : ''}
+                </span>
+              </div>
+              <div class="stack-bar">
+                <div class="seg-self" style="width:${(p.selfPct / tot) * 100}%"></div>
+                <div class="seg-ext" style="width:${(ext / tot) * 100}%"></div>
+                <div class="seg-pend" style="width:${(p.pendingPct / tot) * 100}%"></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Render devices
+      const devBox = document.getElementById('devicesBox');
+      if (!status.devices?.length) {
+        devBox.innerHTML = '<span style="color:var(--muted);font-size:13px;">尚未收到随身笔记本心跳（装好 Hook 插件或 VS Code 扩展后自动上线）</span>';
+      } else {
+        devBox.innerHTML = status.devices.map((d) => `
+          <div class="device-item">
+            <div>
+              <span class="dot ${d.effectiveState}"></span>
+              <strong>${d.deviceId}</strong>
+              <span style="color:var(--muted);margin-left:6px;font-size:12px;">(${d.source || 'hook'})</span>
+            </div>
+            <div style="font-size:12px;color:var(--muted);">
+              ${d.effectiveState === 'busy' ? '活跃中' : d.effectiveState === 'settling' ? '结算缓冲' : `${d.ageSeconds}s 前`}
+            </div>
+          </div>
+        `).join('');
+      }
+
+      // Render events
+      const evBox = document.getElementById('eventList');
+      const events = history?.events || [];
+      if (!events.length) {
+        evBox.innerHTML = '<span style="color:var(--muted);font-size:13px;">风平浪静，暂无异常掉额事件。</span>';
+      } else {
+        evBox.innerHTML = events.map((ev) => `
+          <div class="event-item ${ev.kind}">
+            <div class="event-top">
+              <span>${kindLabel(ev)}</span>
+              <span style="color:var(--muted);font-weight:400;">${fmtTime(ev.ts)}</span>
+            </div>
+            <div>${ev.summary}</div>
+          </div>
+        `).join('');
+      }
+    }
+
+    async function refresh() {
+      try {
+        const [status, history] = await Promise.all([api('/api/status'), api('/api/history')]);
+        render(status, history);
+      } catch (err) {
+        if (!String(err.message).includes('鉴权')) console.error(err);
+      }
+    }
+
+    async function toggleArm() {
+      if (!currentStatus) return;
+      await api('/api/arm', 'POST', { armed: !currentStatus.armed });
+      showToast(!currentStatus.armed ? '🛡️ 已开启离机锁定' : '🔓 已解除离机锁定');
+      refresh();
+    }
+
+    async function checkNow() {
+      await api('/api/check', 'POST', {});
+      showToast('🔄 巡检完成');
+      refresh();
+    }
+
+    async function testAlert() {
+      const res = await api('/api/test-alert', 'POST', {});
+      const okCount = (res.results || []).filter((r) => r.ok).length;
+      showToast(`🔔 全局警报已触发（成功通道：${okCount}/${(res.results || []).length}）`);
+    }
+
+    async function simulateDemoDrop() {
+      const res = await api('/api/demo/simulate-drop', 'POST', { poolKey: 'Gemini::5h', deltaPct: 0.85 });
+      const kind = res.event?.kind || 'none';
+      showToast(`⚡ 已模拟掉额 -0.85% → 判定：${kind}`);
+      refresh();
+    }
+
+    async function clearEvents() {
+      await api('/api/events/clear', 'POST', {});
+      showToast('已清空时间线');
+      refresh();
+    }
+
+    function copyToken() {
+      const tok = currentStatus?.config?.apiToken;
+      if (!tok) return;
+      navigator.clipboard?.writeText(tok);
+      showToast('已复制 API Token');
+    }
+
+    function openSettings() {
+      if (!currentStatus?.config) return;
+      const c = currentStatus.config;
+      const n = c.notifications || {};
+      document.getElementById('cfgPoll').value = c.pollIntervalSeconds;
+      document.getElementById('cfgThreshold').value = c.dropThresholdPercent;
+      document.getElementById('cfgPending').value = c.pendingConfirmSeconds;
+      document.getElementById('cfgGrace').value = c.settlementGraceSeconds;
+      document.getElementById('cfgModal').checked = Boolean(n.modalDialog);
+      document.getElementById('cfgToast').checked = Boolean(n.toast);
+      document.getElementById('cfgSound').checked = Boolean(n.sound);
+      document.getElementById('cfgDiscord').value = n.discordWebhook || '';
+      document.getElementById('cfgBark').value = n.barkUrl || '';
+      document.getElementById('cfgTgToken').value = n.telegramBotToken || '';
+      document.getElementById('cfgTgChat').value = n.telegramChatId || '';
+      document.getElementById('cfgFeishu').value = n.feishuWebhook || '';
+      document.getElementById('cfgDingtalk').value = n.dingtalkWebhook || '';
+      document.getElementById('cfgServerChan').value = n.serverChanKey || '';
+      document.getElementById('cfgCustom').value = n.customWebhook || '';
+      document.getElementById('settingsModal').style.display = 'flex';
+    }
+
+    function closeSettings() {
+      document.getElementById('settingsModal').style.display = 'none';
+    }
+
+    async function saveSettings() {
+      await api('/api/config', 'POST', {
+        pollIntervalSeconds: Number(document.getElementById('cfgPoll').value),
+        dropThresholdPercent: Number(document.getElementById('cfgThreshold').value),
+        pendingConfirmSeconds: Number(document.getElementById('cfgPending').value),
+        settlementGraceSeconds: Number(document.getElementById('cfgGrace').value),
+        notifications: {
+          modalDialog: document.getElementById('cfgModal').checked,
+          toast: document.getElementById('cfgToast').checked,
+          sound: document.getElementById('cfgSound').checked,
+          discordWebhook: document.getElementById('cfgDiscord').value,
+          barkUrl: document.getElementById('cfgBark').value,
+          telegramBotToken: document.getElementById('cfgTgToken').value,
+          telegramChatId: document.getElementById('cfgTgChat').value,
+          feishuWebhook: document.getElementById('cfgFeishu').value,
+          dingtalkWebhook: document.getElementById('cfgDingtalk').value,
+          serverChanKey: document.getElementById('cfgServerChan').value,
+          customWebhook: document.getElementById('cfgCustom').value,
+        },
+      });
+      closeSettings();
+      showToast('✅ 配置已保存');
+      refresh();
+    }
+
+    function saveRemoteToken() {
+      const val = document.getElementById('remoteTokenInput').value.trim();
+      if (!val) return;
+      localStorage.setItem('agy_sentinel_token', val);
+      document.getElementById('authModal').style.display = 'none';
+      refresh();
+    }
+
+    refresh();
+    setInterval(refresh, 5000);
+  </script>
+</body>
+</html>

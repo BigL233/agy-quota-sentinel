@@ -1,0 +1,7 @@
+# Optional Caddy reverse proxy config for automatic HTTPS on Ubuntu VPS
+# Replace sentinel.example.com with your domain pointed to this VPS,
+# and set "host": "127.0.0.1" in /opt/agy-sentinel/config.json.
+
+sentinel.example.com {
+    reverse_proxy 127.0.0.1:8788
+}

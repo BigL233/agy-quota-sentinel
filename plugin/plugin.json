@@ -1,0 +1,5 @@
+{
+  "name": "quota-sentinel-probe",
+  "version": "2.0.0",
+  "description": "Zero-latency Antigravity lifecycle hook probe for AGY Quota Sentinel v2"
+}

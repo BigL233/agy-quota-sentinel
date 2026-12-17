@@ -1,0 +1,25 @@
+{
+  "quota-sentinel-probe": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "node ./probe.mjs",
+        "timeout": 5
+      }
+    ],
+    "PostInvocation": [
+      {
+        "type": "command",
+        "command": "node ./probe.mjs",
+        "timeout": 5
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node ./probe.mjs",
+        "timeout": 5
+      }
+    ]
+  }
+}

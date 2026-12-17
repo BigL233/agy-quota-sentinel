@@ -1,0 +1,21 @@
+[Unit]
+Description=AGY Quota Sentinel v2 (High-Precision Antigravity Quota Monitor)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/agy-sentinel
+Environment=HOME=/root
+Environment=SSH_CONNECTION=1
+Environment=NODE_ENV=production
+Environment=PATH=/root/.gemini/bin:/root/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+ExecStart=/usr/bin/node /opt/agy-sentinel/server/index.js
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

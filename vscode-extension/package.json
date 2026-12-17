@@ -1,0 +1,73 @@
+{
+  "name": "agy-quota-sentinel-vscode",
+  "displayName": "AGY Quota Sentinel",
+  "description": "Status bar monitor, editor activity heartbeat (Tab/Ctrl+I), and one-click Antigravity hook sync for AGY Quota Sentinel v2.",
+  "version": "2.0.0",
+  "publisher": "agy-quota-sentinel",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "agyQuotaSentinel.quickMenu",
+        "title": "AGY Quota Sentinel: 打开快捷菜单"
+      },
+      {
+        "command": "agyQuotaSentinel.toggleArm",
+        "title": "AGY Quota Sentinel: 切换离机锁定"
+      },
+      {
+        "command": "agyQuotaSentinel.refreshNow",
+        "title": "AGY Quota Sentinel: 立即刷新额度"
+      },
+      {
+        "command": "agyQuotaSentinel.testGlobalAlert",
+        "title": "AGY Quota Sentinel: 触发全局警报测试"
+      },
+      {
+        "command": "agyQuotaSentinel.syncAntigravityHook",
+        "title": "AGY Quota Sentinel: 一键安装/同步 Antigravity 全局 Hook 插件"
+      }
+    ],
+    "configuration": {
+      "title": "AGY Quota Sentinel",
+      "properties": {
+        "agyQuotaSentinel.serverUrl": {
+          "type": "string",
+          "default": "http://127.0.0.1:8788",
+          "description": "常开监控主机地址（本机验证填 http://127.0.0.1:8788，异地填 Tailscale Funnel 或 Cloudflare Tunnel 的 https 地址）"
+        },
+        "agyQuotaSentinel.apiToken": {
+          "type": "string",
+          "default": "",
+          "description": "常开监控主机生成的 API Token (ags_...)"
+        },
+        "agyQuotaSentinel.deviceId": {
+          "type": "string",
+          "default": "",
+          "description": "本机标识名称（留空则自动使用计算机名）"
+        },
+        "agyQuotaSentinel.pollIntervalSeconds": {
+          "type": "number",
+          "default": 30,
+          "minimum": 10,
+          "maximum": 300,
+          "description": "VS Code 状态栏刷新间隔（秒）"
+        },
+        "agyQuotaSentinel.trackEditorActivity": {
+          "type": "boolean",
+          "default": true,
+          "description": "监听编辑器输入活跃并上报心跳（覆盖 Tab 自动补全与 Ctrl+I 行内修改，防止误报）"
+        }
+      }
+    }
+  }
+}

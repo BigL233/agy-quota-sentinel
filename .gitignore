@@ -1,0 +1,21 @@
+# Local secrets & runtime state (NEVER commit!)
+config.json
+data/
+*.db
+*.db-shm
+*.db-wal
+*.log
+.env
+.env.*
+
+# Probe runtime config & offline spool
+plugin/probe.config.json
+plugin/spool.jsonl
+vscode-extension/bundled-plugin/probe.config.json
+vscode-extension/bundled-plugin/spool.jsonl
+
+# Dependencies / build artifacts
+node_modules/
+*.vsix
+.DS_Store
+Thumbs.db

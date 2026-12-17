@@ -1,0 +1,5 @@
+{
+  "serverUrl": "http://127.0.0.1:8788",
+  "apiToken": "PASTE_YOUR_SERVER_API_TOKEN_HERE",
+  "deviceId": "work-laptop"
+}

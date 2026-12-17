@@ -1,0 +1,17 @@
+{
+  "name": "agy-quota-sentinel",
+  "version": "2.0.0",
+  "description": "Two-machine high-precision Antigravity quota sentinel: always-on monitor server + roaming laptop zero-latency Antigravity Hook plugin & VS Code extension.",
+  "type": "module",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "demo": "node server/index.js --demo --open",
+    "test": "node --test test/sentinel.test.js",
+    "verify-alert": "node scripts/test-global-alert.mjs"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "license": "MIT"
+}
