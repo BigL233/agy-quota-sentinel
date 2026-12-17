@@ -3,341 +3,981 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>🛡️ AGY Quota Sentinel v2 · 双机额度哨兵</title>
+  <title>AGY Quota Sentinel · 多成员高精度额度哨兵</title>
   <style>
     :root {
-      --bg: #090d16;
-      --card: rgba(17, 24, 39, 0.82);
-      --border: rgba(148, 163, 184, 0.16);
-      --text: #e2e8f0;
+      --bg-0: #060913;
+      --bg-1: #0c1222;
+      --surface: rgba(15, 23, 42, 0.72);
+      --surface-solid: #0f172a;
+      --surface-hover: rgba(30, 41, 59, 0.85);
+      --border: rgba(148, 163, 184, 0.14);
+      --border-strong: rgba(148, 163, 184, 0.26);
+      --text: #f1f5f9;
+      --text-soft: #cbd5e1;
       --muted: #94a3b8;
-      --blue: #38bdf8;
-      --green: #34d399;
+      --cyan: #38bdf8;
+      --indigo: #818cf8;
+      --emerald: #34d399;
       --amber: #fbbf24;
-      --red: #fb7185;
-      --purple: #a78bfa;
+      --rose: #fb7185;
+      --radius: 16px;
+      --radius-sm: 10px;
+      --shadow: 0 20px 50px -18px rgba(0, 0, 0, 0.65);
     }
+
     * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
-      background: radial-gradient(circle at 15% 10%, #172554 0%, #090d16 48%, #050811 100%);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background-color: var(--bg-0);
+      background-image:
+        radial-gradient(ellipse 65% 50% at 12% 0%, rgba(56, 189, 248, 0.14), transparent 60%),
+        radial-gradient(ellipse 55% 45% at 88% 8%, rgba(129, 140, 248, 0.14), transparent 58%),
+        radial-gradient(ellipse 45% 45% at 50% 100%, rgba(52, 211, 153, 0.08), transparent 60%);
+      background-attachment: fixed;
       color: var(--text);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ==================== Login Screen ==================== */
+    #loginView {
       min-height: 100vh;
-      padding: 20px;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
     }
-    .wrap { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
-    header {
-      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
-      padding: 18px 22px; background: var(--card); border: 1px solid var(--border);
-      border-radius: 16px; backdrop-filter: blur(12px);
+    .login-card {
+      width: 100%;
+      max-width: 410px;
+      background: linear-gradient(180deg, rgba(17, 24, 39, 0.92), rgba(11, 17, 32, 0.95));
+      border: 1px solid var(--border-strong);
+      border-radius: 22px;
+      padding: 36px 32px 32px;
+      box-shadow: var(--shadow), 0 0 80px -20px rgba(56, 189, 248, 0.22);
+      backdrop-filter: blur(20px);
     }
-    .brand { display: flex; align-items: center; gap: 12px; }
-    .brand h1 { font-size: 20px; font-weight: 700; letter-spacing: 0.2px; }
-    .badge {
-      font-size: 12px; padding: 3px 9px; border-radius: 999px; font-weight: 600;
-      background: rgba(56, 189, 248, 0.15); color: var(--blue); border: 1px solid rgba(56, 189, 248, 0.3);
+    .login-logo {
+      width: 54px; height: 54px; border-radius: 16px;
+      display: flex; align-items: center; justify-content: center;
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.25), rgba(129, 140, 248, 0.28));
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      font-size: 26px; margin-bottom: 18px;
+      box-shadow: 0 10px 25px -8px rgba(56, 189, 248, 0.4);
     }
-    .badge.demo { background: rgba(167, 139, 250, 0.16); color: var(--purple); border-color: rgba(167, 139, 250, 0.35); }
-    .badge.armed { background: rgba(251, 113, 133, 0.18); color: var(--red); border-color: rgba(251, 113, 133, 0.4); }
-    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
-    button {
-      cursor: pointer; border: 1px solid var(--border); background: rgba(30, 41, 59, 0.9);
-      color: var(--text); padding: 8px 14px; border-radius: 10px; font-size: 13px; font-weight: 600;
-      transition: all 0.16s ease;
+    .login-card h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.3px; }
+    .login-card .sub { font-size: 13px; color: var(--muted); margin: 6px 0 26px; }
+    .login-err {
+      display: none; padding: 10px 12px; border-radius: 10px; margin-bottom: 16px;
+      background: rgba(244, 63, 94, 0.14); border: 1px solid rgba(251, 113, 133, 0.4);
+      color: #fecdd3; font-size: 13px;
     }
-    button:hover { background: rgba(51, 65, 85, 0.95); transform: translateY(-1px); }
-    button.primary { background: #0284c7; border-color: #38bdf8; color: #fff; }
-    button.danger { background: rgba(225, 29, 72, 0.85); border-color: #fb7185; color: #fff; }
-    button.arm-on { background: linear-gradient(135deg, #be123c, #e11d48); border-color: #fda4af; color: #fff; }
-    button.warn { background: rgba(217, 119, 6, 0.22); border-color: rgba(251, 191, 36, 0.45); color: var(--amber); }
 
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+    /* ==================== Shared Controls ==================== */
+    .field { margin-bottom: 16px; }
+    .field label { display: block; font-size: 12px; font-weight: 600; color: var(--text-soft); margin-bottom: 6px; }
+    .field input, .field select {
+      width: 100%; padding: 10px 13px; border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong); background: rgba(6, 10, 20, 0.72);
+      color: var(--text); font-size: 14px; outline: none; transition: border-color 0.18s, box-shadow 0.18s;
+    }
+    .field input:focus, .field select:focus {
+      border-color: var(--cyan);
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.15);
+    }
+    .field .hint { font-size: 11px; color: var(--muted); margin-top: 5px; }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      cursor: pointer; border: 1px solid var(--border-strong);
+      background: rgba(30, 41, 59, 0.75); color: var(--text);
+      padding: 9px 15px; border-radius: var(--radius-sm);
+      font-size: 13px; font-weight: 600; transition: all 0.18s ease;
+      text-decoration: none; white-space: nowrap;
+    }
+    .btn:hover { background: rgba(51, 65, 85, 0.9); border-color: rgba(148, 163, 184, 0.4); transform: translateY(-1px); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+    .btn-primary {
+      background: linear-gradient(135deg, #0284c7, #4f46e5);
+      border-color: rgba(129, 140, 248, 0.55); color: #fff;
+      box-shadow: 0 8px 20px -8px rgba(56, 189, 248, 0.55);
+    }
+    .btn-primary:hover { filter: brightness(1.08); }
+    .btn-emerald {
+      background: linear-gradient(135deg, #059669, #10b981);
+      border-color: rgba(52, 211, 153, 0.55); color: #fff;
+    }
+    .btn-danger {
+      background: rgba(225, 29, 72, 0.18); border-color: rgba(251, 113, 133, 0.45); color: #fda4af;
+    }
+    .btn-danger:hover { background: rgba(225, 29, 72, 0.34); color: #fff; }
+    .btn-armed {
+      background: linear-gradient(135deg, #be123c, #e11d48);
+      border-color: rgba(253, 164, 175, 0.65); color: #fff;
+      box-shadow: 0 8px 22px -6px rgba(225, 29, 72, 0.6);
+    }
+    .btn-amber {
+      background: rgba(245, 158, 11, 0.16); border-color: rgba(251, 191, 36, 0.45); color: #fde68a;
+    }
+    .btn-sm { padding: 6px 11px; font-size: 12px; border-radius: 8px; }
+    .btn-block { width: 100%; padding: 11px 16px; font-size: 14px; }
+
+    /* ==================== App Shell ==================== */
+    #appView { display: none; min-height: 100vh; }
+    .shell { display: flex; min-height: 100vh; }
+
+    .sidebar {
+      width: 248px; flex-shrink: 0;
+      background: rgba(9, 14, 26, 0.88);
+      border-right: 1px solid var(--border);
+      backdrop-filter: blur(18px);
+      display: flex; flex-direction: column;
+      padding: 20px 14px;
+      position: sticky; top: 0; height: 100vh;
+    }
+    .sb-brand {
+      display: flex; align-items: center; gap: 11px; padding: 6px 10px 20px;
+      border-bottom: 1px solid var(--border); margin-bottom: 14px;
+    }
+    .sb-icon {
+      width: 36px; height: 36px; border-radius: 11px;
+      display: flex; align-items: center; justify-content: center; font-size: 18px;
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.25), rgba(129, 140, 248, 0.3));
+      border: 1px solid rgba(56, 189, 248, 0.4);
+    }
+    .sb-title { font-size: 15px; font-weight: 700; letter-spacing: -0.2px; }
+    .sb-ver { font-size: 11px; color: var(--cyan); font-weight: 600; }
+
+    .nav { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+    .nav-btn {
+      display: flex; align-items: center; gap: 10px;
+      width: 100%; padding: 10px 12px; border-radius: 11px;
+      border: 1px solid transparent; background: transparent;
+      color: var(--muted); font-size: 13.5px; font-weight: 600;
+      cursor: pointer; text-align: left; transition: all 0.16s ease;
+    }
+    .nav-btn:hover { background: rgba(30, 41, 59, 0.55); color: var(--text); }
+    .nav-btn.active {
+      background: linear-gradient(90deg, rgba(56, 189, 248, 0.16), rgba(129, 140, 248, 0.08));
+      border-color: rgba(56, 189, 248, 0.32);
+      color: #fff;
+    }
+    .nav-sep { height: 1px; background: var(--border); margin: 10px 8px; }
+
+    .sb-user {
+      padding: 12px; border-radius: 14px;
+      background: rgba(15, 23, 42, 0.8); border: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .user-row { display: flex; align-items: center; gap: 10px; }
+    .avatar {
+      width: 34px; height: 34px; border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 14px; color: #fff;
+      background: linear-gradient(135deg, #0284c7, #6366f1);
+      flex-shrink: 0;
+    }
+    .avatar.admin { background: linear-gradient(135deg, #d97706, #e11d48); }
+    .user-meta { min-width: 0; flex: 1; }
+    .user-name { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .role-pill {
+      display: inline-block; font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 999px;
+      background: rgba(56, 189, 248, 0.15); color: var(--cyan); border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+    .role-pill.admin { background: rgba(251, 191, 36, 0.15); color: var(--amber); border-color: rgba(251, 191, 36, 0.35); }
+
+    /* ==================== Main Content ==================== */
+    .main { flex: 1; min-width: 0; padding: 26px 32px 48px; max-width: 1200px; margin: 0 auto; width: 100%; }
+
+    .topbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
+      margin-bottom: 22px;
+    }
+    .topbar h2 { font-size: 22px; font-weight: 700; letter-spacing: -0.3px; display: flex; align-items: center; gap: 10px; }
+    .topbar-sub { font-size: 13px; color: var(--muted); margin-top: 3px; }
+    .topbar-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14); color: var(--cyan); border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+    .pill.ok { background: rgba(52, 211, 153, 0.14); color: var(--emerald); border-color: rgba(52, 211, 153, 0.32); }
+    .pill.warn { background: rgba(251, 191, 36, 0.14); color: var(--amber); border-color: rgba(251, 191, 36, 0.32); }
+    .pill.danger { background: rgba(251, 113, 133, 0.16); color: var(--rose); border-color: rgba(251, 113, 133, 0.4); }
+
+    .banner {
+      display: none; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      padding: 13px 16px; border-radius: 14px; margin-bottom: 18px; font-size: 13px;
+    }
+    .banner.warn { background: rgba(245, 158, 11, 0.13); border: 1px solid rgba(251, 191, 36, 0.35); color: #fde68a; }
+    .banner.error { background: rgba(225, 29, 72, 0.14); border: 1px solid rgba(251, 113, 133, 0.4); color: #fecdd3; }
+
     .card {
-      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
-      padding: 18px; backdrop-filter: blur(10px);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      backdrop-filter: blur(14px);
+      box-shadow: 0 10px 30px -15px rgba(0, 0, 0, 0.45);
     }
-    .card h2 { font-size: 14px; color: var(--muted); font-weight: 600; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+    .card-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      margin-bottom: 16px;
+    }
+    .card-title { font-size: 14.5px; font-weight: 700; color: var(--text); display: flex; align-items: center; gap: 8px; }
+    .card-sub { font-size: 12px; color: var(--muted); }
 
-    .quota-val { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; margin-bottom: 8px; }
-    .bar-bg { width: 100%; height: 9px; background: rgba(148, 163, 184, 0.15); border-radius: 999px; overflow: hidden; margin-bottom: 8px; }
-    .bar-fill { height: 100%; border-radius: 999px; transition: width 0.4s ease; background: linear-gradient(90deg, #38bdf8, #34d399); }
-    .bar-fill.low { background: linear-gradient(90deg, #f97316, #fb7185); }
-    .meta { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; }
+    /* Quota Ring Cards */
+    .quota-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(245px, 1fr)); gap: 16px; margin-bottom: 20px; }
+    .q-card {
+      background: linear-gradient(160deg, rgba(17, 25, 45, 0.86), rgba(11, 16, 30, 0.92));
+      border: 1px solid var(--border);
+      border-radius: 18px; padding: 18px 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      transition: border-color 0.2s, transform 0.2s;
+    }
+    .q-card:hover { border-color: rgba(56, 189, 248, 0.38); transform: translateY(-2px); }
+    .q-left { min-width: 0; flex: 1; }
+    .q-pool { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.4px; }
+    .q-label { font-size: 15px; font-weight: 700; margin: 2px 0 10px; }
+    .q-val { font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.6px; }
+    .q-reset { font-size: 11.5px; color: var(--muted); margin-top: 6px; }
 
-    .two-col { display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; }
-    @media (max-width: 820px) { .two-col { grid-template-columns: 1fr; } }
+    .ring-wrap { width: 70px; height: 70px; position: relative; flex-shrink: 0; }
+    .ring-wrap svg { width: 70px; height: 70px; transform: rotate(-90deg); }
+    .ring-bg { fill: none; stroke: rgba(148, 163, 184, 0.14); stroke-width: 6.5; }
+    .ring-fg { fill: none; stroke-width: 6.5; stroke-linecap: round; transition: stroke-dashoffset 0.55s ease; }
 
-    .ledger-row { margin-bottom: 12px; }
-    .ledger-head { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 5px; }
-    .stack-bar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: rgba(148, 163, 184, 0.14); }
-    .seg-self { background: var(--green); }
-    .seg-ext { background: var(--red); }
-    .seg-pend { background: var(--amber); }
+    .two-col { display: grid; grid-template-columns: 1.15fr 1fr; gap: 18px; margin-bottom: 20px; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
 
-    .device-item {
-      display: flex; justify-content: space-between; align-items: center;
-      padding: 10px 12px; border-radius: 10px; background: rgba(15, 23, 42, 0.7);
-      border: 1px solid var(--border); margin-bottom: 8px; font-size: 13px;
+    /* Ledger bars */
+    .ledger-row { margin-bottom: 14px; }
+    .ledger-row:last-child { margin-bottom: 0; }
+    .ledger-head { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px; }
+    .stack-bar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: rgba(148, 163, 184, 0.13); }
+    .seg-self { background: linear-gradient(90deg, #10b981, #34d399); }
+    .seg-ext { background: linear-gradient(90deg, #e11d48, #fb7185); }
+    .seg-pend { background: linear-gradient(90deg, #d97706, #fbbf24); }
+
+    /* Devices */
+    .dev-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 11px 13px; border-radius: 12px;
+      background: rgba(6, 10, 20, 0.55); border: 1px solid var(--border);
+      margin-bottom: 8px; font-size: 13px;
     }
     .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 8px; }
-    .dot.busy { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .dot.busy { background: var(--emerald); box-shadow: 0 0 10px var(--emerald); animation: pulse 2s infinite; }
     .dot.settling { background: var(--amber); }
     .dot.idle { background: #64748b; }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.45; } }
 
-    .event-list { display: flex; flex-direction: column; gap: 8px; max-height: 380px; overflow-y: auto; }
-    .event-item {
-      padding: 11px 14px; border-radius: 12px; background: rgba(15, 23, 42, 0.75);
-      border-left: 4px solid var(--blue); font-size: 13px;
+    /* Events */
+    .filter-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+    .chip {
+      padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      border: 1px solid var(--border); background: rgba(15, 23, 42, 0.7); color: var(--muted); cursor: pointer;
     }
-    .event-item.self_use, .event-item.self_use_delayed { border-left-color: var(--green); }
-    .event-item.pending_verify { border-left-color: var(--amber); }
-    .event-item.external_confirmed, .event-item.armed_drop { border-left-color: var(--red); background: rgba(136, 19, 55, 0.22); }
-    .event-top { display: flex; justify-content: space-between; margin-bottom: 4px; font-weight: 600; }
+    .chip.active { background: rgba(56, 189, 248, 0.18); border-color: rgba(56, 189, 248, 0.45); color: var(--cyan); }
+    .event-list { display: flex; flex-direction: column; gap: 9px; }
+    .ev-item {
+      padding: 12px 15px; border-radius: 12px;
+      background: rgba(8, 13, 25, 0.72); border: 1px solid var(--border);
+      border-left: 4px solid var(--cyan); font-size: 13px;
+    }
+    .ev-item.self_use, .ev-item.self_use_delayed { border-left-color: var(--emerald); }
+    .ev-item.pending_verify { border-left-color: var(--amber); }
+    .ev-item.external_confirmed, .ev-item.armed_drop {
+      border-left-color: var(--rose); background: rgba(136, 19, 55, 0.18);
+    }
+    .ev-top { display: flex; justify-content: space-between; gap: 10px; font-weight: 600; margin-bottom: 4px; }
 
-    .token-box {
-      display: flex; gap: 8px; align-items: center; margin-top: 8px;
-      background: rgba(15, 23, 42, 0.85); padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border);
-      font-family: ui-monospace, Consolas, monospace; font-size: 12px; word-break: break-all;
+    /* Code snippets & Bind flow */
+    .code-box {
+      position: relative; background: rgba(4, 7, 15, 0.88);
+      border: 1px solid var(--border-strong); border-radius: 12px;
+      padding: 12px 14px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 12px; color: #bae6fd; word-break: break-all; white-space: pre-wrap;
+      margin-top: 8px;
     }
-    .err-banner {
-      padding: 10px 14px; border-radius: 12px; background: rgba(225, 29, 72, 0.2);
-      border: 1px solid rgba(251, 113, 133, 0.45); color: #fecdd3; font-size: 13px; display: none;
+    .step-box {
+      padding: 14px 16px; border-radius: 12px; margin-top: 14px;
+      background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.28);
     }
-    .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(2, 6, 23, 0.78); display: none;
-      align-items: center; justify-content: center; padding: 16px; z-index: 50;
+
+    /* Admin Table */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 12px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { font-size: 12px; color: var(--muted); font-weight: 600; }
+    tr:hover td { background: rgba(30, 41, 59, 0.3); }
+
+    .check-row { display: flex; gap: 18px; flex-wrap: wrap; margin: 8px 0 18px; font-size: 13px; }
+    .check-row label { display: flex; align-items: center; gap: 7px; cursor: pointer; }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; animation: fadeIn 0.2s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+    .toast {
+      position: fixed; bottom: 24px; right: 24px; z-index: 90;
+      background: #0f172a; border: 1px solid var(--cyan); color: #fff;
+      padding: 11px 16px; border-radius: 12px; font-size: 13px; font-weight: 600;
+      box-shadow: var(--shadow); display: none;
     }
-    .modal {
-      width: 100%; max-width: 560px; max-height: 88vh; overflow-y: auto;
-      background: #0f172a; border: 1px solid var(--border); border-radius: 16px; padding: 20px;
-    }
-    .form-row { margin-bottom: 12px; }
-    .form-row label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
-    .form-row input[type="text"], .form-row input[type="number"], .form-row input[type="password"] {
-      width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border);
-      background: #1e293b; color: var(--text); font-size: 13px;
-    }
-    .check-row { display: flex; gap: 16px; flex-wrap: wrap; margin: 10px 0 14px; font-size: 13px; }
-    .toast-msg {
-      position: fixed; bottom: 20px; right: 20px; background: #1e293b; border: 1px solid var(--blue);
-      color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 13px; display: none; z-index: 60;
+
+    .mobile-header { display: none; }
+    @media (max-width: 900px) {
+      .shell { flex-direction: column; }
+      .sidebar {
+        width: 100%; height: auto; position: relative; border-right: none;
+        border-bottom: 1px solid var(--border); padding: 14px;
+      }
+      .nav { flex-direction: row; overflow-x: auto; padding-bottom: 4px; }
+      .nav-btn { width: auto; white-space: nowrap; }
+      .nav-sep { display: none; }
+      .sb-user { flex-direction: row; align-items: center; justify-content: space-between; margin-top: 10px; }
+      .main { padding: 18px 16px 40px; }
+      .two-col { grid-template-columns: 1fr; }
     }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <header>
-      <div class="brand">
-        <h1>🛡️ AGY Quota Sentinel v2</h1>
-        <span id="modeBadge" class="badge">实时监控</span>
-        <span id="armBadge" class="badge" style="display:none;">🛡️ 离机锁定中</span>
-      </div>
-      <div class="actions">
-        <button id="armBtn" onclick="toggleArm()">🛡️ 开启离机锁定</button>
-        <button class="primary" onclick="checkNow()">🔄 立即巡检</button>
-        <button class="warn" onclick="testAlert()">🔔 测试全局警报</button>
-        <button id="demoDropBtn" style="display:none;" class="danger" onclick="simulateDemoDrop()">⚡ 模拟掉额 -0.85%</button>
-        <button onclick="openSettings()">⚙️ 设置</button>
-      </div>
-    </header>
+  <!-- ==================== LOGIN VIEW ==================== -->
+  <section id="loginView">
+    <div class="login-card">
+      <div class="login-logo">🛡️</div>
+      <h1>AGY Quota Sentinel</h1>
+      <p class="sub">多成员 Antigravity 额度哨兵 · 0.01% 浮点高精度监控</p>
+      <div id="loginErr" class="login-err"></div>
+      <form id="loginForm" onsubmit="handleLogin(event)">
+        <div class="field">
+          <label>账号用户名</label>
+          <input id="loginUser" type="text" autocomplete="username" placeholder="例如 admin 或你的成员账号" required />
+        </div>
+        <div class="field">
+          <label>登录密码</label>
+          <input id="loginPass" type="password" autocomplete="current-password" placeholder="请输入密码" required />
+        </div>
+        <button id="loginBtn" type="submit" class="btn btn-primary btn-block">立即登录</button>
+      </form>
+    </div>
+  </section>
 
-    <div id="errBanner" class="err-banner"></div>
-
-    <section class="grid" id="quotaGrid"></section>
-
-    <section class="two-col">
-      <div class="card">
-        <h2>
-          <span>📊 近 24 小时分账（自用 vs 家庭组他人）</span>
-          <span id="precisionTag" style="font-size:12px;color:var(--blue);">浮点精度 0.01%</span>
-        </h2>
-        <div id="ledgerBox"><span style="color:var(--muted);font-size:13px;">暂无掉额记录</span></div>
-      </div>
-
-      <div class="card">
-        <h2>
-          <span>💻 随身工作机探针状态</span>
-          <span id="pollInfo" style="font-size:12px;color:var(--muted);">--</span>
-        </h2>
-        <div id="devicesBox"><span style="color:var(--muted);font-size:13px;">等待笔记本 Hook / VS Code 扩展上报心跳...</span></div>
-        <div style="margin-top:12px;font-size:12px;color:var(--muted);">
-          笔记本探针鉴权 Token（用于跨网心跳与 VS Code 扩展）：
-          <div class="token-box">
-            <span id="apiTokenText" style="flex:1;">--</span>
-            <button style="padding:4px 8px;font-size:11px;" onclick="copyToken()">复制</button>
+  <!-- ==================== MAIN APP SHELL ==================== -->
+  <div id="appView">
+    <div class="shell">
+      <aside class="sidebar">
+        <div class="sb-brand">
+          <div class="sb-icon">🛡️</div>
+          <div>
+            <div class="sb-title">AGY Sentinel</div>
+            <div class="sb-ver">v3.0 Multi-User</div>
           </div>
         </div>
-      </div>
-    </section>
 
-    <section class="card">
-      <h2>
-        <span>📜 掉额与告警时间线</span>
-        <button style="padding:4px 10px;font-size:12px;" onclick="clearEvents()">清空记录</button>
-      </h2>
-      <div class="event-list" id="eventList">
-        <span style="color:var(--muted);font-size:13px;">风平浪静，暂无异常掉额事件。</span>
-      </div>
-    </section>
-  </div>
+        <nav class="nav">
+          <button class="nav-btn active" data-tab="overview" onclick="switchTab('overview')">📊 额度监控</button>
+          <button class="nav-btn" data-tab="timeline" onclick="switchTab('timeline')">📜 掉额时间线</button>
+          <button class="nav-btn" data-tab="bind" onclick="switchTab('bind')">🔗 AGY 绑定与探针</button>
+          <button class="nav-btn" data-tab="settings" onclick="switchTab('settings')">🔔 告警与策略</button>
+          <div id="adminNavSep" class="nav-sep" style="display:none;"></div>
+          <button id="adminNavBtn" class="nav-btn" data-tab="admin" style="display:none;" onclick="switchTab('admin')">👥 成员账号管理</button>
+        </nav>
 
-  <!-- Settings Modal -->
-  <div id="settingsModal" class="modal-backdrop">
-    <div class="modal">
-      <h2 style="margin-bottom:14px;font-size:16px;">⚙️ 哨兵策略与告警通道设置</h2>
-      <div class="form-row"><label>巡检间隔（秒，建议 60）</label><input id="cfgPoll" type="number" min="15" max="3600" /></div>
-      <div class="form-row"><label>掉额告警阈值（%，默认 0.05）</label><input id="cfgThreshold" type="number" step="0.01" min="0.01" max="100" /></div>
-      <div class="form-row"><label>弱网二阶段确认窗（秒，默认 45，设为 0 则立刻报警）</label><input id="cfgPending" type="number" min="0" max="300" /></div>
-      <div class="form-row"><label>笔记本结算缓冲期（秒，默认 15）</label><input id="cfgGrace" type="number" min="0" max="120" /></div>
-      <div class="check-row">
-        <label><input id="cfgModal" type="checkbox" /> 全局置顶弹窗 (无黑框)</label>
-        <label><input id="cfgToast" type="checkbox" /> 系统 Toast 通知</label>
-        <label><input id="cfgSound" type="checkbox" /> 提示音</label>
-      </div>
-      <div class="form-row"><label>Discord Webhook URL</label><input id="cfgDiscord" type="text" placeholder="https://discord.com/api/webhooks/..." /></div>
-      <div class="form-row"><label>Bark URL (iOS)</label><input id="cfgBark" type="text" placeholder="https://api.day.app/你的Key" /></div>
-      <div class="form-row"><label>Telegram Bot Token</label><input id="cfgTgToken" type="text" /></div>
-      <div class="form-row"><label>Telegram Chat ID</label><input id="cfgTgChat" type="text" /></div>
-      <div class="form-row"><label>飞书 Webhook</label><input id="cfgFeishu" type="text" /></div>
-      <div class="form-row"><label>钉钉 Webhook</label><input id="cfgDingtalk" type="text" /></div>
-      <div class="form-row"><label>微信 Server酱 Key</label><input id="cfgServerChan" type="text" /></div>
-      <div class="form-row"><label>自定义 Webhook</label><input id="cfgCustom" type="text" /></div>
-      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
-        <button onclick="closeSettings()">取消</button>
-        <button class="primary" onclick="saveSettings()">保存配置</button>
-      </div>
+        <div class="sb-user">
+          <div class="user-row">
+            <div id="sbAvatar" class="avatar">A</div>
+            <div class="user-meta">
+              <div id="sbName" class="user-name">--</div>
+              <span id="sbRole" class="role-pill">成员</span>
+            </div>
+          </div>
+          <button class="btn btn-sm" style="width:100%;" onclick="handleLogout()">退出登录</button>
+        </div>
+      </aside>
+
+      <main class="main">
+        <!-- TAB 1: OVERVIEW -->
+        <section id="tab-overview" class="tab-panel active">
+          <div class="topbar">
+            <div>
+              <h2>
+                <span>额度监控总览</span>
+                <span id="agyBindPill" class="pill">检测绑定中...</span>
+                <span id="armedPill" class="pill danger" style="display:none;">🛡️ 离机锁定中</span>
+              </h2>
+              <div id="lastPollSub" class="topbar-sub">等待首次高精度巡检...</div>
+            </div>
+            <div class="topbar-actions">
+              <button id="armBtn" class="btn" onclick="toggleArm()">🛡️ 开启离机锁定</button>
+              <button class="btn btn-primary" onclick="checkNow()">🔄 立即巡检</button>
+              <button id="demoDropBtn" class="btn btn-danger" style="display:none;" onclick="simulateDemoDrop()">⚡ 模拟掉额</button>
+            </div>
+          </div>
+
+          <div id="unbindBanner" class="banner warn">
+            <span>⚠️ 你还没有绑定自己的 Google Antigravity 账号，绑定后即可开启 24 小时 0.01% 高精度监控。</span>
+            <button class="btn btn-sm btn-primary" onclick="switchTab('bind')">去绑定 AGY 账号 →</button>
+          </div>
+          <div id="errBanner" class="banner error"></div>
+
+          <div id="quotaGrid" class="quota-grid"></div>
+
+          <div class="two-col">
+            <div class="card">
+              <div class="card-head">
+                <div class="card-title">📊 近 24 小时分账（自用 vs 家庭组他人）</div>
+                <span id="precisionTag" class="pill">浮点 0.01%</span>
+              </div>
+              <div id="ledgerBox"><span class="card-sub">近 24 小时暂无掉额记录</span></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <div class="card-title">💻 随身工作机探针</div>
+                <button class="btn btn-sm" onclick="switchTab('bind')">配置探针</button>
+              </div>
+              <div id="devicesBox"><span class="card-sub">暂未收到你的笔记本心跳</span></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title">⚡ 最近动态</div>
+              <button class="btn btn-sm" onclick="switchTab('timeline')">查看全部 →</button>
+            </div>
+            <div id="recentEventsBox" class="event-list">
+              <span class="card-sub">风平浪静，暂无异常掉额。</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: TIMELINE -->
+        <section id="tab-timeline" class="tab-panel">
+          <div class="topbar">
+            <div>
+              <h2>📜 掉额与告警时间线</h2>
+              <div class="topbar-sub">精确记录每次超过阈值的额度变动、弱网核销与告警推送状态</div>
+            </div>
+            <div class="topbar-actions">
+              <button class="btn btn-danger" onclick="clearEvents()">🗑️ 清空记录</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="filter-bar">
+              <button class="chip active" data-filter="all" onclick="setEventFilter('all', this)">全部</button>
+              <button class="chip" data-filter="alert" onclick="setEventFilter('alert', this)">🚨 外部 / 离机告警</button>
+              <button class="chip" data-filter="self" onclick="setEventFilter('self', this)">💻 本机自用</button>
+              <button class="chip" data-filter="pending" onclick="setEventFilter('pending', this)">⏳ 待确认</button>
+            </div>
+            <div id="fullEventsBox" class="event-list"></div>
+          </div>
+        </section>
+
+        <!-- TAB 3: AGY BIND & PROBE SETUP -->
+        <section id="tab-bind" class="tab-panel">
+          <div class="topbar">
+            <div>
+              <h2>🔗 绑定 AGY 账号与笔记本探针</h2>
+              <div class="topbar-sub">每个成员独立沙箱隔离存储，仅你本人可查看与管理自己的额度监控</div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom:18px;">
+            <div class="card-head">
+              <div class="card-title">1️⃣ 绑定我的 Google Antigravity 账号</div>
+              <span id="bindStatusBadge" class="pill">未绑定</span>
+            </div>
+            <p class="card-sub" style="margin-bottom:14px;">
+              通过官方 <code>agy login --no-browser</code> 流程授权，仅用于后台每分钟只读查询你的剩余额度百分比（0 Token 消耗）。
+            </p>
+            <div style="display:flex;flex-wrap:wrap;gap:10px;">
+              <button id="startBindBtn" class="btn btn-primary" onclick="startAgyBind()">🔗 生成 Google 官方登录链接</button>
+              <button class="btn" onclick="refreshAgyBindStatus()">🔄 刷新绑定状态</button>
+              <button id="logoutAgyBtn" class="btn btn-danger" style="display:none;" onclick="logoutAgyAccount()">🔓 解绑当前账号</button>
+            </div>
+
+            <div id="bindStepArea" class="step-box" style="display:none;">
+              <div style="font-size:13px;font-weight:700;margin-bottom:8px;">步骤 A：点击下方链接登录你的 Google 账号并复制授权码</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px;">
+                <a id="bindAuthLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-emerald btn-sm">🌐 在新标签页打开 Google 登录</a>
+                <button class="btn btn-sm" onclick="copyText(document.getElementById('bindAuthLink').href, '已复制登录链接')">复制链接</button>
+              </div>
+              <div style="font-size:13px;font-weight:700;margin-bottom:6px;">步骤 B：把页面给出的授权码（或回调网址）粘贴到这里提交</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <input id="bindCodeInput" type="text" placeholder="粘贴 4/0A... 授权码或完整回调 URL" style="flex:1;min-width:240px;padding:9px 12px;border-radius:10px;border:1px solid var(--border-strong);background:rgba(6,10,20,0.85);color:#fff;font-size:13px;" />
+                <button id="completeBindBtn" class="btn btn-primary" onclick="completeAgyBind()">✅ 提交授权码</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title">2️⃣ 接入你的随身笔记本探针（防自用误报）</div>
+              <button class="btn btn-sm" onclick="copyMyToken()">📋 复制我的 Token</button>
+            </div>
+            <p class="card-sub" style="margin-bottom:10px;">
+              以下密钥专属于你当前登录的账号。把 Antigravity 全局 Hook 或 VS Code 扩展连到本服务器后，你用电脑时自动认领，他人偷跑立刻报警。
+            </p>
+            <div class="field">
+              <label>你的专属探针 API Token</label>
+              <div id="myTokenBox" class="code-box">--</div>
+            </div>
+            <div class="field">
+              <label>Windows 一键安装 Antigravity 全局 Hook 命令（在项目 sentinel 目录运行）</label>
+              <div id="hookCmdBox" class="code-box">--</div>
+              <button class="btn btn-sm" style="margin-top:8px;" onclick="copyText(document.getElementById('hookCmdBox').textContent, '已复制安装命令')">复制安装命令</button>
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label>VS Code 扩展配置片段（settings.json）</label>
+              <div id="vscodeCfgBox" class="code-box">--</div>
+              <button class="btn btn-sm" style="margin-top:8px;" onclick="copyText(document.getElementById('vscodeCfgBox').textContent, '已复制 VS Code 配置')">复制 JSON 配置</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 4: SETTINGS & ALERTS -->
+        <section id="tab-settings" class="tab-panel">
+          <div class="topbar">
+            <div>
+              <h2>🔔 个人告警通道与策略设置</h2>
+              <div class="topbar-sub">所有配置仅对你本人账号生效，互不干扰</div>
+            </div>
+            <div class="topbar-actions">
+              <button class="btn btn-amber" onclick="testAlert()">🔔 发送测试警报</button>
+              <button class="btn btn-primary" onclick="saveSettings()">💾 保存配置</button>
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom:18px;">
+            <div class="card-head"><div class="card-title">⚙️ 巡检与防误报参数</div></div>
+            <div class="form-grid">
+              <div class="field">
+                <label>巡检间隔（秒）</label>
+                <input id="cfgPoll" type="number" min="15" max="3600" />
+                <div class="hint">建议 60 ~ 180 秒</div>
+              </div>
+              <div class="field">
+                <label>掉额告警阈值（%）</label>
+                <input id="cfgThreshold" type="number" step="0.01" min="0.01" max="100" />
+                <div class="hint">浮点模式推荐 0.05%</div>
+              </div>
+              <div class="field">
+                <label>弱网二阶段确认窗（秒）</label>
+                <input id="cfgPending" type="number" min="0" max="300" />
+                <div class="hint">等待笔记本补发延迟心跳，0 为立即报警</div>
+              </div>
+              <div class="field">
+                <label>笔记本结算缓冲期（秒）</label>
+                <input id="cfgGrace" type="number" min="0" max="120" />
+                <div class="hint">推荐 15 ~ 30 秒</div>
+              </div>
+            </div>
+            <div class="check-row">
+              <label><input id="cfgModal" type="checkbox" /> 服务端桌面置顶弹窗（VPS 建议关闭）</label>
+              <label><input id="cfgToast" type="checkbox" /> 服务端系统 Toast（VPS 建议关闭）</label>
+              <label><input id="cfgSound" type="checkbox" /> 服务端提示音</label>
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom:18px;">
+            <div class="card-head"><div class="card-title">📱 手机 / 远程告警推送渠道</div></div>
+            <div class="form-grid">
+              <div class="field"><label>Discord Webhook URL</label><input id="cfgDiscord" type="text" placeholder="https://discord.com/api/webhooks/..." /></div>
+              <div class="field"><label>Bark URL (iOS)</label><input id="cfgBark" type="text" placeholder="https://api.day.app/你的Key" /></div>
+              <div class="field"><label>Telegram Bot Token</label><input id="cfgTgToken" type="text" placeholder="123456:ABC..." /></div>
+              <div class="field"><label>Telegram Chat ID</label><input id="cfgTgChat" type="text" placeholder="你的数字 Chat ID" /></div>
+              <div class="field"><label>飞书机器人 Webhook</label><input id="cfgFeishu" type="text" /></div>
+              <div class="field"><label>钉钉机器人 Webhook</label><input id="cfgDingtalk" type="text" /></div>
+              <div class="field"><label>微信 Server酱 Key</label><input id="cfgServerChan" type="text" /></div>
+              <div class="field"><label>自定义 Webhook URL</label><input id="cfgCustom" type="text" /></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><div class="card-title">🔑 修改我的登录密码</div></div>
+            <div class="form-grid">
+              <div class="field"><label>当前密码</label><input id="pwdCurrent" type="password" /></div>
+              <div class="field"><label>新密码（至少 4 位）</label><input id="pwdNew" type="password" /></div>
+            </div>
+            <button class="btn btn-sm btn-primary" onclick="changePassword()">更新密码</button>
+          </div>
+        </section>
+
+        <!-- TAB 5: ADMIN USER MANAGEMENT -->
+        <section id="tab-admin" class="tab-panel">
+          <div class="topbar">
+            <div>
+              <h2>👥 成员账号管理</h2>
+              <div class="topbar-sub">管理员专属：创建新成员账号分发给朋友，或随时删除账号并清理其隔离数据</div>
+            </div>
+            <div class="topbar-actions">
+              <button class="btn" onclick="loadAdminUsers()">🔄 刷新列表</button>
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom:18px;">
+            <div class="card-head"><div class="card-title">➕ 创建新账号</div></div>
+            <form onsubmit="createUser(event)">
+              <div class="form-grid">
+                <div class="field">
+                  <label>用户名（登录用，字母/数字）</label>
+                  <input id="newUsername" type="text" placeholder="例如 alice" required />
+                </div>
+                <div class="field">
+                  <label>显示昵称（选填）</label>
+                  <input id="newDisplayName" type="text" placeholder="例如 小明" />
+                </div>
+                <div class="field">
+                  <label>初始密码（至少 4 位）</label>
+                  <input id="newPassword" type="password" placeholder="设置登录密码" required />
+                </div>
+                <div class="field">
+                  <label>账号角色</label>
+                  <select id="newRole">
+                    <option value="member" selected>普通成员（监控个人 AGY）</option>
+                    <option value="admin">管理员（可创建/删除账号）</option>
+                  </select>
+                </div>
+              </div>
+              <button type="submit" class="btn btn-primary">创建账号</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title">📋 已有账号列表</div>
+              <span id="userCountBadge" class="pill">0 个账号</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>用户名 / 昵称</th>
+                    <th>角色</th>
+                    <th>AGY 绑定状态</th>
+                    <th>在线设备</th>
+                    <th>最近巡检</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody id="adminUsersTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
     </div>
   </div>
 
-  <!-- Remote Auth Modal -->
-  <div id="authModal" class="modal-backdrop">
-    <div class="modal" style="max-width:420px;">
-      <h2 style="margin-bottom:10px;font-size:16px;">🔐 远程访问鉴权</h2>
-      <p style="font-size:13px;color:var(--muted);margin-bottom:12px;">当前为非本机访问，请输入常开主机启动时生成的 API Token：</p>
-      <div class="form-row"><input id="remoteTokenInput" type="password" placeholder="ags_..." /></div>
-      <div style="display:flex;justify-content:flex-end;">
-        <button class="primary" onclick="saveRemoteToken()">解锁控制台</button>
-      </div>
-    </div>
-  </div>
-
-  <div id="toast" class="toast-msg"></div>
+  <div id="toast" class="toast"></div>
 
   <script>
+    let currentUser = null;
     let currentStatus = null;
+    let currentHistory = { snapshots: [], events: [] };
+    let currentEventFilter = 'all';
+    let pollTimer = null;
 
-    function getHeaders(isPost = false) {
-      const h = { 'X-AGY-Sentinel': '1' };
-      if (isPost) h['Content-Type'] = 'application/json';
-      const tok = localStorage.getItem('agy_sentinel_token');
-      if (tok) h['Authorization'] = `Bearer ${tok}`;
-      return h;
-    }
-
-    async function api(path, method = 'GET', body = null) {
-      const res = await fetch(path, {
-        method,
-        headers: getHeaders(method === 'POST'),
-        body: body ? JSON.stringify(body) : undefined,
-      });
-      if (res.status === 401) {
-        document.getElementById('authModal').style.display = 'flex';
-        throw new Error('需要鉴权 Token');
-      }
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-      return data;
+    function esc(s) {
+      return String(s ?? '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
 
     function showToast(msg) {
       const el = document.getElementById('toast');
       el.textContent = msg;
       el.style.display = 'block';
-      clearTimeout(window.__toastTimer);
-      window.__toastTimer = setTimeout(() => { el.style.display = 'none'; }, 3200);
+      clearTimeout(window.__tTimer);
+      window.__tTimer = setTimeout(() => { el.style.display = 'none'; }, 3400);
+    }
+
+    function copyText(text, msg = '已复制到剪贴板') {
+      if (!text) return;
+      navigator.clipboard?.writeText(text).then(() => showToast(msg)).catch(() => {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        showToast(msg);
+      });
+    }
+
+    async function api(url, method = 'GET', body = null) {
+      const headers = { 'X-AGY-Sentinel': '1' };
+      if (body !== null) headers['Content-Type'] = 'application/json';
+      const res = await fetch(url, {
+        method,
+        credentials: 'same-origin',
+        headers,
+        body: body !== null ? JSON.stringify(body) : undefined,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401 && url !== '/api/auth/login') {
+        showLoginView();
+        throw new Error('登录已失效，请重新登录');
+      }
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      return data;
+    }
+
+    function showLoginView() {
+      clearInterval(pollTimer);
+      currentUser = null;
+      document.getElementById('appView').style.display = 'none';
+      document.getElementById('loginView').style.display = 'flex';
+      document.getElementById('loginPass').value = '';
+    }
+
+    function showAppView(user) {
+      currentUser = user;
+      document.getElementById('loginView').style.display = 'none';
+      document.getElementById('appView').style.display = 'block';
+
+      const initial = (user.displayName || user.username || 'U').slice(0, 1).toUpperCase();
+      const avatarEl = document.getElementById('sbAvatar');
+      avatarEl.textContent = initial;
+      avatarEl.className = user.role === 'admin' ? 'avatar admin' : 'avatar';
+      document.getElementById('sbName').textContent = user.displayName || user.username;
+      const roleEl = document.getElementById('sbRole');
+      roleEl.textContent = user.role === 'admin' ? '管理员' : '成员';
+      roleEl.className = user.role === 'admin' ? 'role-pill admin' : 'role-pill';
+
+      const isAdmin = user.role === 'admin';
+      document.getElementById('adminNavSep').style.display = isAdmin ? 'block' : 'none';
+      document.getElementById('adminNavBtn').style.display = isAdmin ? 'flex' : 'none';
+
+      switchTab('overview');
+      refreshAll();
+      clearInterval(pollTimer);
+      pollTimer = setInterval(refreshAll, 6000);
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-panel').forEach((p) => p.classList.remove('active'));
+      document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+      const panel = document.getElementById(`tab-${tab}`);
+      if (panel) panel.classList.add('active');
+      if (tab === 'admin' && currentUser?.role === 'admin') {
+        loadAdminUsers();
+      }
+      if (tab === 'settings' && currentStatus) {
+        populateSettingsForm(currentStatus.config);
+      }
+    }
+
+    async function handleLogin(ev) {
+      ev.preventDefault();
+      const errEl = document.getElementById('loginErr');
+      const btn = document.getElementById('loginBtn');
+      errEl.style.display = 'none';
+      btn.disabled = true;
+      btn.textContent = '登录中...';
+      try {
+        const username = document.getElementById('loginUser').value.trim();
+        const password = document.getElementById('loginPass').value;
+        const res = await api('/api/auth/login', 'POST', { username, password });
+        showAppView(res.user);
+        showToast(`欢迎回来，${res.user.displayName || res.user.username}`);
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.style.display = 'block';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '立即登录';
+      }
+    }
+
+    async function handleLogout() {
+      await api('/api/auth/logout', 'POST', {}).catch(() => {});
+      showLoginView();
+      showToast('已退出登录');
     }
 
     function fmtPct(v) {
       const n = Number(v);
+      if (!Number.isFinite(n)) return '0%';
       return Number.isInteger(n) ? `${n}%` : `${n.toFixed(2)}%`;
     }
 
+    function fmtResetCountdown(iso) {
+      if (!iso) return '满额未使用 · 未开始倒计时';
+      const diffMs = new Date(iso).getTime() - Date.now();
+      if (!Number.isFinite(diffMs)) return iso;
+      if (diffMs <= 0) return '即将重置';
+      const mins = Math.floor(diffMs / 60000);
+      const days = Math.floor(mins / 1440);
+      const hours = Math.floor((mins % 1440) / 60);
+      const remMins = mins % 60;
+      if (days > 0) return `${days}天 ${hours}小时后重置`;
+      if (hours > 0) return `${hours}小时 ${remMins}分钟后重置`;
+      return `${remMins}分钟后重置`;
+    }
+
     function fmtTime(iso) {
-      if (!iso) return '未开始计时';
+      if (!iso) return '--';
       return new Date(iso).toLocaleString('zh-CN', { hour12: false });
     }
 
     function kindLabel(ev) {
-      if (ev.kind === 'self_use') return `💻 本机/笔记本自用 (${ev.matchedDevice || '已认领'})`;
-      if (ev.kind === 'self_use_delayed') return `💻 笔记本自用 · 弱网补发核销 (${ev.matchedDevice || '已认领'})`;
-      if (ev.kind === 'pending_verify') return '⏳ 待确认（等待笔记本弱网补发心跳...）';
-      if (ev.kind === 'armed_drop') return '🛡️ 离机锁定告警（已触发全局警报）';
-      return '🚨 确认家庭组他人消耗（已触发全局警报）';
+      if (ev.kind === 'self_use') return `💻 本机自用 (${esc(ev.matchedDevice || '已认领')})`;
+      if (ev.kind === 'self_use_delayed') return `💻 本机自用 · 弱网补发 (${esc(ev.matchedDevice || '已认领')})`;
+      if (ev.kind === 'pending_verify') return '⏳ 待确认（等待笔记本弱网心跳...）';
+      if (ev.kind === 'armed_drop') return '🛡️ 离机锁定告警';
+      return '🚨 确认外部 / 他人消耗';
     }
 
-    function render(status, history) {
-      currentStatus = status;
-
-      const modeBadge = document.getElementById('modeBadge');
-      modeBadge.textContent = status.demo ? 'DEMO 模拟模式' : '实时监控';
-      modeBadge.className = status.demo ? 'badge demo' : 'badge';
-      document.getElementById('demoDropBtn').style.display = status.demo ? 'inline-block' : 'none';
-
-      const armBadge = document.getElementById('armBadge');
-      const armBtn = document.getElementById('armBtn');
-      armBadge.style.display = status.armed ? 'inline-block' : 'none';
-      armBadge.className = 'badge armed';
-      armBtn.textContent = status.armed ? '🔓 解除离机锁定' : '🛡️ 开启离机锁定';
-      armBtn.className = status.armed ? 'arm-on' : '';
-
-      const errEl = document.getElementById('errBanner');
-      if (status.lastError) {
-        errEl.style.display = 'block';
-        errEl.textContent = `⚠️ 最近一次拉取额度失败：${status.lastError}`;
-      } else {
-        errEl.style.display = 'none';
+    function renderEventList(containerId, events, limit = 100) {
+      const box = document.getElementById(containerId);
+      const list = events.slice(0, limit);
+      if (!list.length) {
+        box.innerHTML = '<span class="card-sub">风平浪静，暂无匹配记录。</span>';
+        return;
       }
-
-      document.getElementById('apiTokenText').textContent = status.config?.apiToken || '--';
-      document.getElementById('pollInfo').textContent = status.lastCheckedAt
-        ? `上次巡检 ${new Date(status.lastCheckedAt).toLocaleTimeString('zh-CN', { hour12: false })}`
-        : '等待首次巡检';
-
-      const snap = status.latestSnapshot;
-      document.getElementById('precisionTag').textContent =
-        snap?.precision === 'float' ? '浮点精度 0.01%' : '整数精度 1% (建议升级 agy CLI)';
-
-      const grid = document.getElementById('quotaGrid');
-      if (!snap?.items?.length) {
-        grid.innerHTML = '<div class="card">正在采集首次额度快照...</div>';
-      } else {
-        grid.innerHTML = snap.items.map((it) => `
-          <div class="card">
-            <h2><span>${it.label}</span><span>${it.shortPool}</span></h2>
-            <div class="quota-val">${fmtPct(it.remaining)}</div>
-            <div class="bar-bg"><div class="bar-fill ${it.remaining < 25 ? 'low' : ''}" style="width:${Math.min(100, Math.max(0, it.remaining))}%"></div></div>
-            <div class="meta"><span>重置时间</span><span>${fmtTime(it.resetAt)}</span></div>
+      box.innerHTML = list.map((ev) => `
+        <div class="ev-item ${esc(ev.kind)}">
+          <div class="ev-top">
+            <span>${kindLabel(ev)}</span>
+            <span style="color:var(--muted);font-weight:400;font-size:12px;">${fmtTime(ev.ts)}</span>
           </div>
-        `).join('');
+          <div style="color:var(--text-soft);">${esc(ev.summary)}</div>
+        </div>
+      `).join('');
+    }
+
+    function setEventFilter(filter, btnEl) {
+      currentEventFilter = filter;
+      document.querySelectorAll('.chip').forEach((c) => c.classList.remove('active'));
+      if (btnEl) btnEl.classList.add('active');
+      renderFilteredEvents();
+    }
+
+    function renderFilteredEvents() {
+      const all = currentHistory.events || [];
+      const filtered = all.filter((ev) => {
+        if (currentEventFilter === 'all') return true;
+        if (currentEventFilter === 'alert') return ev.kind === 'external_confirmed' || ev.kind === 'armed_drop';
+        if (currentEventFilter === 'self') return ev.kind === 'self_use' || ev.kind === 'self_use_delayed';
+        if (currentEventFilter === 'pending') return ev.status === 'pending' || ev.kind === 'pending_verify';
+        return true;
+      });
+      renderEventList('fullEventsBox', filtered, 100);
+    }
+
+    function renderAll() {
+      const st = currentStatus;
+      if (!st) return;
+
+      const agyAccount = st.user?.agyAccount || null;
+      const hasData = Boolean(st.latestSnapshot?.items?.length);
+      const notSignedErr = String(st.lastError || '').toLowerCase().includes('sign in');
+
+      const bindPill = document.getElementById('agyBindPill');
+      if (agyAccount) {
+        bindPill.textContent = `✅ ${agyAccount}`;
+        bindPill.className = 'pill ok';
+      } else if (hasData && !notSignedErr) {
+        bindPill.textContent = '✅ AGY 已连接';
+        bindPill.className = 'pill ok';
+      } else {
+        bindPill.textContent = '未绑定 AGY';
+        bindPill.className = 'pill warn';
       }
 
-      // Render 24h ledger
-      const pools = Object.values(status.ledger24h?.pools || {});
+      document.getElementById('unbindBanner').style.display = (!agyAccount && (!hasData || notSignedErr)) ? 'flex' : 'none';
+
+      const errBanner = document.getElementById('errBanner');
+      if (st.lastError && !notSignedErr) {
+        errBanner.style.display = 'flex';
+        errBanner.textContent = `⚠️ 最近一次拉取额度出错：${st.lastError}`;
+      } else {
+        errBanner.style.display = 'none';
+      }
+
+      // Bind tab badge
+      const bindBadge = document.getElementById('bindStatusBadge');
+      const logoutAgyBtn = document.getElementById('logoutAgyBtn');
+      if (agyAccount || (hasData && !notSignedErr)) {
+        bindBadge.textContent = agyAccount ? `已绑定：${agyAccount}` : '已绑定 AGY';
+        bindBadge.className = 'pill ok';
+        logoutAgyBtn.style.display = 'inline-flex';
+      } else {
+        bindBadge.textContent = '未绑定';
+        bindBadge.className = 'pill warn';
+        logoutAgyBtn.style.display = 'none';
+      }
+
+      // Armed state
+      const armBtn = document.getElementById('armBtn');
+      document.getElementById('armedPill').style.display = st.armed ? 'inline-flex' : 'none';
+      armBtn.textContent = st.armed ? '🔓 解除离机锁定' : '🛡️ 开启离机锁定';
+      armBtn.className = st.armed ? 'btn btn-armed' : 'btn';
+      document.getElementById('demoDropBtn').style.display = st.demo ? 'inline-flex' : 'none';
+
+      document.getElementById('lastPollSub').textContent = st.lastCheckedAt
+        ? `上次巡检：${fmtTime(st.lastCheckedAt)} · 每 ${st.config?.pollIntervalSeconds || 60} 秒自动更新`
+        : '等待首次巡检...';
+
+      // Quota circular cards
+      const snap = st.latestSnapshot;
+      document.getElementById('precisionTag').textContent =
+        snap?.precision === 'float' ? '浮点精度 0.01%' : '整数精度 1%';
+
+      const qGrid = document.getElementById('quotaGrid');
+      if (!snap?.items?.length) {
+        qGrid.innerHTML = '<div class="card" style="grid-column:1/-1;"><span class="card-sub">尚未采集到额度快照。如未绑定账号，请前往左侧「🔗 AGY 绑定与探针」完成绑定。</span></div>';
+      } else {
+        const r = 28;
+        const c = 2 * Math.PI * r;
+        qGrid.innerHTML = snap.items.map((it) => {
+          const pct = Math.max(0, Math.min(100, Number(it.remaining) || 0));
+          const offset = c * (1 - pct / 100);
+          const stroke = pct < 20 ? '#fb7185' : pct < 50 ? '#fbbf24' : it.shortPool === 'Gemini' ? '#38bdf8' : '#a78bfa';
+          return `
+            <div class="q-card">
+              <div class="q-left">
+                <div class="q-pool">${esc(it.shortPool)}</div>
+                <div class="q-label">${esc(it.label)}</div>
+                <div class="q-val">${fmtPct(pct)}</div>
+                <div class="q-reset">⏱ ${esc(fmtResetCountdown(it.resetAt))}</div>
+              </div>
+              <div class="ring-wrap">
+                <svg viewBox="0 0 70 70">
+                  <circle class="ring-bg" cx="35" cy="35" r="${r}"></circle>
+                  <circle class="ring-fg" cx="35" cy="35" r="${r}" stroke="${stroke}" stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${offset.toFixed(2)}"></circle>
+                </svg>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // 24h ledger
+      const pools = Object.values(st.ledger24h?.pools || {});
       const ledgerBox = document.getElementById('ledgerBox');
       if (!pools.length) {
-        ledgerBox.innerHTML = '<span style="color:var(--muted);font-size:13px;">近 24 小时暂无掉额记录</span>';
+        ledgerBox.innerHTML = '<span class="card-sub">近 24 小时暂无掉额记录</span>';
       } else {
         ledgerBox.innerHTML = pools.map((p) => {
-          const ext = p.externalPct + p.armedPct;
-          const tot = Math.max(0.01, p.totalPct);
+          const ext = (p.externalPct || 0) + (p.armedPct || 0);
+          const tot = Math.max(0.01, p.totalPct || 0);
           return `
             <div class="ledger-row">
               <div class="ledger-head">
-                <strong>${p.label}</strong>
+                <strong>${esc(p.label)}</strong>
                 <span>
-                  <span style="color:var(--green)">我 ${fmtPct(p.selfPct)}</span> ·
-                  <span style="color:var(--red)">他人 ${fmtPct(ext)}</span>
-                  ${p.pendingPct > 0 ? `· <span style="color:var(--amber)">待核 ${fmtPct(p.pendingPct)}</span>` : ''}
+                  <span style="color:var(--emerald)">我 ${fmtPct(p.selfPct)}</span> ·
+                  <span style="color:var(--rose)">他人 ${fmtPct(ext)}</span>
+                  ${p.pendingPct > 0 ? ` · <span style="color:var(--amber)">待核 ${fmtPct(p.pendingPct)}</span>` : ''}
                 </span>
               </div>
               <div class="stack-bar">
@@ -350,99 +990,48 @@
         }).join('');
       }
 
-      // Render devices
+      // Devices
       const devBox = document.getElementById('devicesBox');
-      if (!status.devices?.length) {
-        devBox.innerHTML = '<span style="color:var(--muted);font-size:13px;">尚未收到随身笔记本心跳（装好 Hook 插件或 VS Code 扩展后自动上线）</span>';
+      if (!st.devices?.length) {
+        devBox.innerHTML = '<span class="card-sub">尚未收到你的笔记本心跳，前往「🔗 AGY 绑定与探针」复制一键接入命令。</span>';
       } else {
-        devBox.innerHTML = status.devices.map((d) => `
-          <div class="device-item">
+        devBox.innerHTML = st.devices.map((d) => `
+          <div class="dev-row">
             <div>
-              <span class="dot ${d.effectiveState}"></span>
-              <strong>${d.deviceId}</strong>
-              <span style="color:var(--muted);margin-left:6px;font-size:12px;">(${d.source || 'hook'})</span>
+              <span class="dot ${esc(d.effectiveState)}"></span>
+              <strong>${esc(d.deviceId)}</strong>
+              <span style="color:var(--muted);font-size:12px;margin-left:6px;">${esc(d.source || 'hook')}</span>
             </div>
             <div style="font-size:12px;color:var(--muted);">
-              ${d.effectiveState === 'busy' ? '活跃中' : d.effectiveState === 'settling' ? '结算缓冲' : `${d.ageSeconds}s 前`}
+              ${d.effectiveState === 'busy' ? '🟢 活跃中' : d.effectiveState === 'settling' ? '🟡 结算缓冲' : `${d.ageSeconds}s 前`}
             </div>
           </div>
         `).join('');
       }
 
-      // Render events
-      const evBox = document.getElementById('eventList');
-      const events = history?.events || [];
-      if (!events.length) {
-        evBox.innerHTML = '<span style="color:var(--muted);font-size:13px;">风平浪静，暂无异常掉额事件。</span>';
-      } else {
-        evBox.innerHTML = events.map((ev) => `
-          <div class="event-item ${ev.kind}">
-            <div class="event-top">
-              <span>${kindLabel(ev)}</span>
-              <span style="color:var(--muted);font-weight:400;">${fmtTime(ev.ts)}</span>
-            </div>
-            <div>${ev.summary}</div>
-          </div>
-        `).join('');
-      }
+      // Probe snippets
+      const tok = st.config?.apiToken || '';
+      const origin = window.location.origin;
+      document.getElementById('myTokenBox').textContent = tok;
+      document.getElementById('hookCmdBox').textContent =
+        `.\\plugin\\install-plugin.ps1 -ServerUrl "${origin}" -ApiToken "${tok}"`;
+      document.getElementById('vscodeCfgBox').textContent = JSON.stringify({
+        'agyQuotaSentinel.serverUrl': origin,
+        'agyQuotaSentinel.apiToken': tok,
+      }, null, 2);
+
+      // Events
+      renderEventList('recentEventsBox', currentHistory.events || [], 5);
+      renderFilteredEvents();
     }
 
-    async function refresh() {
-      try {
-        const [status, history] = await Promise.all([api('/api/status'), api('/api/history')]);
-        render(status, history);
-      } catch (err) {
-        if (!String(err.message).includes('鉴权')) console.error(err);
-      }
-    }
-
-    async function toggleArm() {
-      if (!currentStatus) return;
-      await api('/api/arm', 'POST', { armed: !currentStatus.armed });
-      showToast(!currentStatus.armed ? '🛡️ 已开启离机锁定' : '🔓 已解除离机锁定');
-      refresh();
-    }
-
-    async function checkNow() {
-      await api('/api/check', 'POST', {});
-      showToast('🔄 巡检完成');
-      refresh();
-    }
-
-    async function testAlert() {
-      const res = await api('/api/test-alert', 'POST', {});
-      const okCount = (res.results || []).filter((r) => r.ok).length;
-      showToast(`🔔 全局警报已触发（成功通道：${okCount}/${(res.results || []).length}）`);
-    }
-
-    async function simulateDemoDrop() {
-      const res = await api('/api/demo/simulate-drop', 'POST', { poolKey: 'Gemini::5h', deltaPct: 0.85 });
-      const kind = res.event?.kind || 'none';
-      showToast(`⚡ 已模拟掉额 -0.85% → 判定：${kind}`);
-      refresh();
-    }
-
-    async function clearEvents() {
-      await api('/api/events/clear', 'POST', {});
-      showToast('已清空时间线');
-      refresh();
-    }
-
-    function copyToken() {
-      const tok = currentStatus?.config?.apiToken;
-      if (!tok) return;
-      navigator.clipboard?.writeText(tok);
-      showToast('已复制 API Token');
-    }
-
-    function openSettings() {
-      if (!currentStatus?.config) return;
-      const c = currentStatus.config;
-      const n = c.notifications || {};
-      document.getElementById('cfgPoll').value = c.pollIntervalSeconds;
-      document.getElementById('cfgThreshold').value = c.dropThresholdPercent;
-      document.getElementById('cfgPending').value = c.pendingConfirmSeconds;
-      document.getElementById('cfgGrace').value = c.settlementGraceSeconds;
+    function populateSettingsForm(cfg) {
+      if (!cfg) return;
+      const n = cfg.notifications || {};
+      document.getElementById('cfgPoll').value = cfg.pollIntervalSeconds;
+      document.getElementById('cfgThreshold').value = cfg.dropThresholdPercent;
+      document.getElementById('cfgPending').value = cfg.pendingConfirmSeconds;
+      document.getElementById('cfgGrace').value = cfg.settlementGraceSeconds;
       document.getElementById('cfgModal').checked = Boolean(n.modalDialog);
       document.getElementById('cfgToast').checked = Boolean(n.toast);
       document.getElementById('cfgSound').checked = Boolean(n.sound);
@@ -454,48 +1043,237 @@
       document.getElementById('cfgDingtalk').value = n.dingtalkWebhook || '';
       document.getElementById('cfgServerChan').value = n.serverChanKey || '';
       document.getElementById('cfgCustom').value = n.customWebhook || '';
-      document.getElementById('settingsModal').style.display = 'flex';
     }
 
-    function closeSettings() {
-      document.getElementById('settingsModal').style.display = 'none';
+    async function refreshAll() {
+      if (!currentUser) return;
+      try {
+        const [st, hist] = await Promise.all([api('/api/status'), api('/api/history')]);
+        const firstLoad = !currentStatus;
+        currentStatus = st;
+        currentHistory = hist;
+        renderAll();
+        if (firstLoad) populateSettingsForm(st.config);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    async function toggleArm() {
+      if (!currentStatus) return;
+      await api('/api/arm', 'POST', { armed: !currentStatus.armed });
+      showToast(!currentStatus.armed ? '🛡️ 已开启离机锁定' : '🔓 已解除离机锁定');
+      refreshAll();
+    }
+
+    async function checkNow() {
+      showToast('🔄 正在拉取最新额度...');
+      await api('/api/check', 'POST', {});
+      showToast('✅ 巡检完成');
+      refreshAll();
+    }
+
+    async function simulateDemoDrop() {
+      const res = await api('/api/demo/simulate-drop', 'POST', { poolKey: 'Gemini::5h', deltaPct: 0.85 });
+      showToast(`⚡ 已模拟掉额 -0.85% → ${res.event?.kind || 'ok'}`);
+      refreshAll();
+    }
+
+    async function clearEvents() {
+      await api('/api/events/clear', 'POST', {});
+      showToast('已清空时间线');
+      refreshAll();
+    }
+
+    function copyMyToken() {
+      copyText(currentStatus?.config?.apiToken || '', '已复制专属 API Token');
     }
 
     async function saveSettings() {
-      await api('/api/config', 'POST', {
-        pollIntervalSeconds: Number(document.getElementById('cfgPoll').value),
-        dropThresholdPercent: Number(document.getElementById('cfgThreshold').value),
-        pendingConfirmSeconds: Number(document.getElementById('cfgPending').value),
-        settlementGraceSeconds: Number(document.getElementById('cfgGrace').value),
-        notifications: {
-          modalDialog: document.getElementById('cfgModal').checked,
-          toast: document.getElementById('cfgToast').checked,
-          sound: document.getElementById('cfgSound').checked,
-          discordWebhook: document.getElementById('cfgDiscord').value,
-          barkUrl: document.getElementById('cfgBark').value,
-          telegramBotToken: document.getElementById('cfgTgToken').value,
-          telegramChatId: document.getElementById('cfgTgChat').value,
-          feishuWebhook: document.getElementById('cfgFeishu').value,
-          dingtalkWebhook: document.getElementById('cfgDingtalk').value,
-          serverChanKey: document.getElementById('cfgServerChan').value,
-          customWebhook: document.getElementById('cfgCustom').value,
-        },
-      });
-      closeSettings();
-      showToast('✅ 配置已保存');
-      refresh();
+      try {
+        await api('/api/config', 'POST', {
+          pollIntervalSeconds: Number(document.getElementById('cfgPoll').value),
+          dropThresholdPercent: Number(document.getElementById('cfgThreshold').value),
+          pendingConfirmSeconds: Number(document.getElementById('cfgPending').value),
+          settlementGraceSeconds: Number(document.getElementById('cfgGrace').value),
+          notifications: {
+            modalDialog: document.getElementById('cfgModal').checked,
+            toast: document.getElementById('cfgToast').checked,
+            sound: document.getElementById('cfgSound').checked,
+            discordWebhook: document.getElementById('cfgDiscord').value,
+            barkUrl: document.getElementById('cfgBark').value,
+            telegramBotToken: document.getElementById('cfgTgToken').value,
+            telegramChatId: document.getElementById('cfgTgChat').value,
+            feishuWebhook: document.getElementById('cfgFeishu').value,
+            dingtalkWebhook: document.getElementById('cfgDingtalk').value,
+            serverChanKey: document.getElementById('cfgServerChan').value,
+            customWebhook: document.getElementById('cfgCustom').value,
+          },
+        });
+        showToast('✅ 个人配置已保存');
+        refreshAll();
+      } catch (err) {
+        showToast(`❌ 保存失败: ${err.message}`);
+      }
     }
 
-    function saveRemoteToken() {
-      const val = document.getElementById('remoteTokenInput').value.trim();
-      if (!val) return;
-      localStorage.setItem('agy_sentinel_token', val);
-      document.getElementById('authModal').style.display = 'none';
-      refresh();
+    async function testAlert() {
+      try {
+        const res = await api('/api/test-alert', 'POST', {});
+        const total = (res.results || []).length;
+        const ok = (res.results || []).filter((r) => r.ok).length;
+        showToast(total === 0 ? '⚠️ 你尚未配置任何启用的告警通道' : `🔔 测试警报已发送（成功 ${ok}/${total}）`);
+      } catch (err) {
+        showToast(`❌ 发送失败: ${err.message}`);
+      }
     }
 
-    refresh();
-    setInterval(refresh, 5000);
+    async function changePassword() {
+      try {
+        const currentPassword = document.getElementById('pwdCurrent').value;
+        const newPassword = document.getElementById('pwdNew').value;
+        await api('/api/auth/password', 'POST', { currentPassword, newPassword });
+        document.getElementById('pwdCurrent').value = '';
+        document.getElementById('pwdNew').value = '';
+        showToast('✅ 密码已修改');
+      } catch (err) {
+        showToast(`❌ ${err.message}`);
+      }
+    }
+
+    // ==================== Self-Service AGY OAuth Binding ====================
+    async function refreshAgyBindStatus() {
+      try {
+        const res = await api('/api/agy/status', 'GET');
+        showToast(res.signedIn ? `✅ ${res.agyAccount || '已绑定'}` : '⚠️ 当前尚未绑定 AGY 账号');
+        refreshAll();
+      } catch (err) {
+        showToast(`❌ 检测失败: ${err.message}`);
+      }
+    }
+
+    async function startAgyBind() {
+      const btn = document.getElementById('startBindBtn');
+      btn.disabled = true;
+      btn.textContent = '⏳ 正在生成授权链接...';
+      try {
+        const res = await api('/api/agy/login/start', 'POST', {});
+        document.getElementById('bindAuthLink').href = res.authUrl;
+        document.getElementById('bindCodeInput').value = '';
+        document.getElementById('bindStepArea').style.display = 'block';
+        showToast('✅ 已生成 Google 官方授权链接，请按步骤完成授权');
+      } catch (err) {
+        showToast(`❌ 生成失败: ${err.message}`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🔗 生成 Google 官方登录链接';
+      }
+    }
+
+    async function completeAgyBind() {
+      const btn = document.getElementById('completeBindBtn');
+      const code = document.getElementById('bindCodeInput').value.trim();
+      if (!code) return showToast('请先粘贴授权码');
+      btn.disabled = true;
+      btn.textContent = '验证中...';
+      try {
+        const res = await api('/api/agy/login/complete', 'POST', { code });
+        document.getElementById('bindStepArea').style.display = 'none';
+        showToast(`🎉 绑定成功：${res.agyAccount || res.message}`);
+        refreshAll();
+      } catch (err) {
+        showToast(`❌ 绑定失败: ${err.message}`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '✅ 提交授权码';
+      }
+    }
+
+    async function logoutAgyAccount() {
+      if (!confirm('确定要解绑当前 AGY 账号吗？解绑后可重新绑定其他账号。')) return;
+      try {
+        await api('/api/agy/logout', 'POST', {});
+        showToast('已解绑 AGY 账号');
+        refreshAll();
+      } catch (err) {
+        showToast(`❌ 解绑失败: ${err.message}`);
+      }
+    }
+
+    // ==================== Admin Account Management ====================
+    async function loadAdminUsers() {
+      try {
+        const res = await api('/api/admin/users', 'GET');
+        const users = res.users || [];
+        document.getElementById('userCountBadge').textContent = `${users.length} 个账号`;
+        const tbody = document.getElementById('adminUsersTbody');
+        tbody.innerHTML = users.map((u) => {
+          const isSelf = u.id === currentUser?.id;
+          return `
+            <tr>
+              <td>
+                <strong>${esc(u.username)}</strong>
+                <div style="font-size:12px;color:var(--muted);">${esc(u.displayName)}</div>
+              </td>
+              <td><span class="role-pill ${u.role === 'admin' ? 'admin' : ''}">${u.role === 'admin' ? '管理员' : '成员'}</span></td>
+              <td>${u.agyAccount ? `<span class="pill ok">${esc(u.agyAccount)}</span>` : '<span class="pill warn">未绑定</span>'}</td>
+              <td>${u.deviceCount} 台</td>
+              <td style="font-size:12px;color:var(--muted);">${fmtTime(u.lastCheckedAt)}</td>
+              <td>
+                ${isSelf
+                  ? '<span style="font-size:12px;color:var(--muted);">当前账号</span>'
+                  : `<button class="btn btn-sm btn-danger" onclick="deleteUser('${esc(u.id)}', '${esc(u.username)}')">🗑️ 删除</button>`}
+              </td>
+            </tr>
+          `;
+        }).join('');
+      } catch (err) {
+        showToast(`❌ 获取账号列表失败: ${err.message}`);
+      }
+    }
+
+    async function createUser(ev) {
+      ev.preventDefault();
+      try {
+        const username = document.getElementById('newUsername').value.trim();
+        const displayName = document.getElementById('newDisplayName').value.trim();
+        const password = document.getElementById('newPassword').value;
+        const role = document.getElementById('newRole').value;
+        await api('/api/admin/users', 'POST', { username, displayName, password, role });
+        document.getElementById('newUsername').value = '';
+        document.getElementById('newDisplayName').value = '';
+        document.getElementById('newPassword').value = '';
+        showToast(`✅ 已创建账号 "${username}"`);
+        loadAdminUsers();
+      } catch (err) {
+        showToast(`❌ 创建失败: ${err.message}`);
+      }
+    }
+
+    async function deleteUser(id, username) {
+      if (!confirm(`确定要彻底删除账号 "${username}" 及其监控数据与 AGY 登录缓存吗？此操作不可恢复。`)) return;
+      try {
+        await api(`/api/admin/users/${encodeURIComponent(id)}`, 'DELETE');
+        showToast(`🗑️ 已删除账号 "${username}"`);
+        loadAdminUsers();
+      } catch (err) {
+        showToast(`❌ 删除失败: ${err.message}`);
+      }
+    }
+
+    // Boot
+    (async function boot() {
+      try {
+        const res = await fetch('/api/auth/me', { credentials: 'same-origin' }).then((r) => r.json());
+        if (res.authenticated && res.user) {
+          showAppView(res.user);
+        } else {
+          showLoginView();
+        }
+      } catch {
+        showLoginView();
+      }
+    })();
   </script>
 </body>
 </html>

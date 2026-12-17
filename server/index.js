@@ -3,10 +3,9 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { loadConfig, saveConfig } from './config.js';
-import { QuotaSentinelEngine } from './engine.js';
-import { DemoQuotaSource } from './fetcher.js';
+import { loadConfig } from './config.js';
 import { createSentinelServer } from './http-server.js';
+import { SentinelManager } from './manager.js';
 import { SentinelStore } from './store.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -56,42 +55,50 @@ function openBrowser(url) {
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
-  const config = loadConfig(CONFIG_PATH);
-  const host = args.host || process.env.HOST || config.host || '127.0.0.1';
-  const port = args.port || Number(process.env.PORT) || config.port || 8788;
+  const baseConfig = loadConfig(CONFIG_PATH);
+  const host = args.host || process.env.HOST || baseConfig.host || '127.0.0.1';
+  const port = args.port || Number(process.env.PORT) || baseConfig.port || 8788;
 
+  const dataDir = path.join(ROOT_DIR, 'data');
   const dbFile = args.demo ? 'sentinel.demo.db' : 'sentinel.db';
-  const dbPath = path.join(ROOT_DIR, 'data', dbFile);
+  const dbPath = path.join(dataDir, dbFile);
   const store = new SentinelStore(dbPath);
-  const demoSource = args.demo ? new DemoQuotaSource() : null;
 
-  const engine = new QuotaSentinelEngine({
-    config,
-    saveConfigFn: (next) => saveConfig(CONFIG_PATH, next),
+  const manager = new SentinelManager({
     store,
-    demoSource,
+    baseConfig,
+    dataDir,
+    demo: args.demo,
   });
 
+  const admin = manager.bootstrapAdmin();
+
   if (args.testAlert) {
+    const engine = manager.getEngine(admin.id);
     const res = await engine.sendTestAlert();
     console.log('[test-alert]', JSON.stringify(res, null, 2));
     store.close();
     process.exit(0);
   }
 
-  const httpServer = createSentinelServer({ engine, store, host, port });
+  // Refresh admin AGY status asynchronously in background so UI shows bound email immediately
+  manager.refreshAgyStatus(admin.id).catch(() => {});
+
+  const httpServer = createSentinelServer({ manager, store, host, port });
   await httpServer.start();
-  engine.start();
+  manager.startAll();
 
   const localUrl = `http://${host === '0.0.0.0' ? '127.0.0.1' : host}:${port}`;
   console.log('======================================================');
-  console.log('  🛡️ AGY Quota Sentinel v2.0 (双机高精度额度哨兵) 已启动');
+  console.log('  🛡️ AGY Quota Sentinel v3.0 (多用户高精度额度哨兵) 已启动');
   console.log(`  控制台地址:   ${localUrl}`);
   console.log(`  监听地址:     ${host}:${port}`);
-  console.log(`  探针密钥:     ${config.apiToken}`);
-  console.log(`  轮询间隔:     每 ${config.pollIntervalSeconds} 秒 (阈值 ${config.dropThresholdPercent}%)`);
-  console.log(`  弱网确认窗:   ${config.pendingConfirmSeconds} 秒 | 结算缓冲: ${config.settlementGraceSeconds} 秒`);
-  console.log(`  运行模式:     ${args.demo ? 'DEMO 模拟模式 (独立 SQLite)' : '实时监控 (agy usage --json)'}`);
+  console.log(`  已注册账号:   ${store.listUsers().length} 个`);
+  if (manager.initialAdminPassword) {
+    console.log(`  初始管理员:   admin / ${manager.initialAdminPassword}`);
+    console.log(`  密码备份于:   ${path.join(dataDir, '.initial_admin_password')}`);
+  }
+  console.log(`  运行模式:     ${args.demo ? 'DEMO 模拟模式' : '实时监控 (agy usage --json)'}`);
   console.log('======================================================');
 
   if (args.open) {
@@ -100,7 +107,7 @@ async function main() {
 
   const shutdown = async () => {
     console.log('\n正在停止 AGY Quota Sentinel...');
-    engine.stop();
+    manager.stopAll();
     await httpServer.close();
     store.close();
     process.exit(0);

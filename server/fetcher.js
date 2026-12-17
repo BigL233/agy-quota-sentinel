@@ -172,17 +172,28 @@ export function parseUsageTextOutput(stdout) {
   };
 }
 
-function execBinary(binary, args, timeoutMs = 45_000) {
+function execBinary(binary, args, timeoutMs = 45_000, homeDir = null) {
   return new Promise((resolve, reject) => {
     let stdout = '';
     let stderr = '';
     let settled = false;
     let child;
 
+    const env = { ...process.env };
+    if (homeDir) {
+      fs.mkdirSync(homeDir, { recursive: true });
+      env.HOME = homeDir;
+      env.USERPROFILE = homeDir;
+    }
+    if (process.platform !== 'win32' && !env.SSH_CONNECTION) {
+      env.SSH_CONNECTION = '1';
+    }
+
     try {
       child = spawn(binary, args, {
         stdio: ['ignore', 'pipe', 'pipe'],
         windowsHide: true,
+        env,
       });
     } catch (err) {
       reject(new Error(`Failed to spawn "${binary}": ${err.message}`));
@@ -292,7 +303,7 @@ export class DemoQuotaSource {
   }
 }
 
-export async function fetchQuotaSnapshot({ agyPath = '', timeoutMs = 45_000, demoSource = null } = {}) {
+export async function fetchQuotaSnapshot({ agyPath = '', timeoutMs = 45_000, demoSource = null, homeDir = null } = {}) {
   if (demoSource) {
     return demoSource.snapshot();
   }
@@ -301,7 +312,7 @@ export async function fetchQuotaSnapshot({ agyPath = '', timeoutMs = 45_000, dem
   const now = Date.now();
 
   // 1. Prefer official `agy usage --json` (exact float remaining_fraction)
-  const jsonRun = await execBinary(binary, ['usage', '--json'], timeoutMs);
+  const jsonRun = await execBinary(binary, ['usage', '--json'], timeoutMs, homeDir);
   if (jsonRun.code === 0) {
     const parsed = parseUsageJsonOutput(jsonRun.stdout);
     if (parsed) {
@@ -317,7 +328,7 @@ export async function fetchQuotaSnapshot({ agyPath = '', timeoutMs = 45_000, dem
   }
 
   // 2. Fallback to legacy `agy usage` TSV text output
-  const textRun = await execBinary(binary, ['usage'], timeoutMs);
+  const textRun = await execBinary(binary, ['usage'], timeoutMs, homeDir);
   if (textRun.code !== 0) {
     const msg = stripAnsi(textRun.stderr).trim() || stripAnsi(textRun.stdout).trim() || `exit code ${textRun.code}`;
     throw new Error(`agy usage failed (${textRun.code}): ${msg}`);

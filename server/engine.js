@@ -116,6 +116,7 @@ export class QuotaSentinelEngine {
     config,
     saveConfigFn,
     store,
+    homeDir = null,
     demoSource = null,
     dispatchAlertsFn = dispatchAlerts,
     fetchSnapshotFn = fetchQuotaSnapshot,
@@ -123,6 +124,7 @@ export class QuotaSentinelEngine {
     this.config = config;
     this.saveConfigFn = saveConfigFn;
     this.store = store;
+    this.homeDir = homeDir;
     this.demoSource = demoSource;
     this.dispatchAlertsFn = dispatchAlertsFn;
     this.fetchSnapshotFn = fetchSnapshotFn;
@@ -353,6 +355,7 @@ export class QuotaSentinelEngine {
       const snapshot = injectedSnapshot || await this.fetchSnapshotFn({
         agyPath: this.config.agyPath,
         demoSource: this.demoSource,
+        homeDir: this.homeDir,
       });
 
       this.lastCheckedAt = snapshot.ts;

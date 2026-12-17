@@ -1,7 +1,7 @@
 {
   "name": "agy-quota-sentinel",
-  "version": "2.0.0",
-  "description": "Two-machine high-precision Antigravity quota sentinel: always-on monitor server + roaming laptop zero-latency Antigravity Hook plugin & VS Code extension.",
+  "version": "3.0.0",
+  "description": "Multi-user high-precision Antigravity quota sentinel with account login, admin member management, self-service AGY binding, and zero-latency laptop hooks.",
   "type": "module",
   "main": "server/index.js",
   "scripts": {

@@ -1,12 +1,13 @@
-# 🛡️ AGY Quota Sentinel v2
+# 🛡️ AGY Quota Sentinel v3 (Multi-User Portal)
 
-> 零第三方依赖 · 0 Token 消耗 · 0.01% 浮点高精度 · 专为「常开主机 / Ubuntu VPS + 随身工作笔记本」双机协同设计的 Google Antigravity 家庭组额度哨兵
+> 零第三方依赖 · 0 Token 消耗 · 0.01% 浮点高精度 · 多成员独立账号登录 + 管理员账号管理 + 网页自助绑定 AGY 账号
 
 Google One AI Pro / Ultra 家庭组共享 Google Antigravity（AGY）额度池时，官方暂不提供按成员拆分的消费明细。
 
-**AGY Quota Sentinel v2** 采用 **「24h 云端/常开哨兵后端 + 随身笔记本 0ms 无感生命周期探针」** 架构：
-- **后端哨兵（Ubuntu VPS / 常开电脑）** 定时调用官方只读命令 `agy usage --json`（0 Token 消耗，读取 16 位双精度 `remaining_fraction`），精度达 **`0.01%`**，并内置 **SQLite 时序分账** 与 **单调低水位防抖**（杜绝后端缓存回弹重复误报）。
-- **随身笔记本端（Antigravity 原生插件 + VS Code 扩展）** 利用官方全局生命周期钩子（`PreInvocation` / `PostInvocation` / `Stop`）与 VS Code 编辑器活跃监听（覆盖 Tab 自动补全与 `Ctrl+I`），以 **0ms 异步非阻塞** 方式上报“我在用”心跳；遇到弱网/断网自动写入本地队列 `spool.jsonl` 并在联网后校准两机时钟偏移自动补发核销。
+**AGY Quota Sentinel v3** 提供美观的独立 Web 监控控制台与多成员隔离后端：
+- **账号密码登录 + 角色权限**：支持管理员（创建/删除成员账号）与普通成员登录，每个成员拥有完全隔离的 AGY 监控空间、专属探针 Token 与独立推送渠道。
+- **成员网页自助绑定 AGY**：成员登录后直接在网页点击「生成 Google 官方登录链接」，通过官方 `agy login --no-browser` 完成授权，后端在独立沙箱 `HOME` 下自动开启 24h 0.01% 高精度浮点监控。
+- **随身笔记本 0ms 生命周期探针**：Antigravity 全局 Hook 插件（`PreInvocation` / `PostInvocation` / `Stop`）+ VS Code 扩展（状态栏实时分账 + Tab/编辑器活跃监听），支持断网本地队列 `spool.jsonl` 校准时钟偏移自动补发核销。
 
 ---
 
@@ -67,7 +68,7 @@ sudo systemctl restart agy-sentinel
 ```
 
 - 浏览器访问 `http://<你的VPS_IP>:8788`（生产环境推荐参考 [deploy/Caddyfile.example](./deploy/Caddyfile.example) 套一层 Caddy 自动签 HTTPS）。
-- 首次访问输入部署脚本打印的 `apiToken`（保存在 `/opt/agy-sentinel/config.json`），在右上角 **「⚙️ 设置」** 填入 Telegram / Discord / Bark / 飞书等手机推送即可。
+- 首次启动会自动生成随机管理员密码并保存在 `data/.initial_admin_password`（也可通过环境变量 `ADMIN_PASSWORD` 指定）。用 `admin` 登录后即可在「👥 成员账号管理」为家庭组成员创建独立账号，成员登录后直接在「🔗 AGY 绑定与探针」绑定自己的 AGY 账号并配置推送。
 
 > **Windows 常开主机部署**：安装 Node.js 22+ 与官方 `agy` CLI 后，运行 `scripts/start-console.bat` 或 `.\scripts\install-autostart.ps1` 注册无黑框开机后台任务。
 
